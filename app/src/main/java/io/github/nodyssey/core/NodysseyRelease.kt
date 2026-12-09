@@ -9,7 +9,7 @@ package io.github.nodyssey.core
  * this points at.
  */
 object NodysseyRelease {
-    const val REPOSITORY = "5151561/nodyssey"
+    const val REPOSITORY = "ningyvu/nodyssey"
 
     /**
      * What this app's APK is called on a release, so the update check downloads that file and not
@@ -46,5 +46,5 @@ object NodysseyRelease {
      *
      * `.github/workflows/release.yml` writes the three files; `UpdateManifestSource` reads them.
      */
-    const val UPDATES_BASE_URL = "https://5151561.github.io/nodyssey/"
+    const val UPDATES_BASE_URL = "https://ningyvu.github.io/nodyssey/"
 }

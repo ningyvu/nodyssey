@@ -4,6 +4,16 @@
 
 ## Unreleased
 
+## 1.2.25 - 2026-12-09
+
+### 修复
+
+- 展开 CSS `font:` 简写并剥离 `@font-face`，绕过 AndroidSVG 1.4 丢弃 `font:` 简写的 Bug；并按 `textLength` 对等宽文本做水平锚点缩放，修复 NodeQuality 测评报告列对齐与字号偏移问题（Android）。
+
+### 调整
+
+- 应用内检查更新、更新日志与关于页项目链接切换至 `ningyvu/nodyssey`。
+
 ## 1.2.24 - 2026-12-09
 
 ### 修复

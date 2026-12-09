@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+## 1.2.24 - 2026-12-09
+
+### 修复
+
+- 修复含中文字体名的等宽 SVG 字体栈被提前劫持为比例字体导致的列错位问题（Android）。
+- 兼容 CSS `white-space: pre` 自动补齐 `xml:space="preserve"`，并支持行内 `dominant-baseline="middle|central"` 属性，修复终端测评报告空格折叠与对齐偏移（Android）。
+
 ## 1.2.23 - 2026-12-09
 
 ### 修复

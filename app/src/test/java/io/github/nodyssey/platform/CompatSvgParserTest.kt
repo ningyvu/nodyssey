@@ -290,6 +290,54 @@ class CompatSvgParserTest {
         assertTrue(rewritten, rewritten.contains("""<text y="20">b</text>"""))
     }
 
+    /**
+     * AndroidSVG 1.4's `SVGParser.parseFont()` has an inverted condition bug that drops every CSS
+     * `font:` shorthand (`font:15px "NQ Plex Mono", monospace`), leaving NodeQuality SVGs at 12px
+     * proportional text instead of 15px monospace. Expanding `font:` into `font-size`/`font-family`
+     * and stripping `@font-face` restores exact sizing and monospace alignment.
+     */
+    @Test
+    fun `css font shorthand is expanded and at-font-face blocks are stripped`() {
+        val markup =
+            """<svg viewBox="0 0 676 1086"><style>""" +
+                """@font-face{font-family:"NQ Plex Mono";src:url("data:font/woff2;base64,AAA") format("woff2")}""" +
+                """svg{fill:#f8dcc0;font:15px "NQ Plex Mono","NQ Report Sans",monospace}""" +
+                """text.b{font:italic bold 14px/1.5 "Inter",sans-serif}""" +
+                """</style><text x="14" y="31">hello</text></svg>"""
+
+        val rewritten = rewriteForAndroidSvg(markup, GridMetrics)
+
+        assertNotNull(rewritten)
+        assertFalse(rewritten!!, rewritten.contains("@font-face"))
+        assertTrue(
+            rewritten,
+            rewritten.contains("""svg{fill:#f8dcc0;font-size:15px;font-family:"NQ Plex Mono","NQ Report Sans",monospace}"""),
+        )
+        assertTrue(
+            rewritten,
+            rewritten.contains("""text.b{font-style:italic;font-weight:bold;font-size:14px;font-family:"Inter",sans-serif}"""),
+        )
+    }
+
+    @Test
+    fun `textLength is emulated with a horizontal scale anchored at x when metrics differ`() {
+        val markup =
+            """<svg viewBox="0 0 676 100"><style>svg{font-size:15px}</style>""" +
+                """<text x="14" y="31" textLength="90" lengthAdjust="spacingAndGlyphs">#####</text>""" +
+                """<text x="14" y="60" textLength="45" lengthAdjust="spacingAndGlyphs">abcde</text></svg>"""
+
+        val rewritten = rewriteForAndroidSvg(markup, WideGlyphMetrics)
+
+        assertNotNull(rewritten)
+        // `#####` measures 5 * 2 * 15 = 150px against target 90px -> scaleX = 0.6 anchored at x = 14.
+        assertTrue(
+            rewritten!!,
+            rewritten.contains("""transform="translate(14,0) scale(0.6,1) translate(-14,0)""""),
+        )
+        // `abcde` measures 5 * 0.6 * 15 = 45px against target 45px -> untouched.
+        assertTrue(rewritten, rewritten.contains("""<text x="14" y="60" textLength="45" lengthAdjust="spacingAndGlyphs">abcde</text>"""))
+    }
+
     private suspend fun decodeVector(markup: String, size: Size) =
         requireNotNull(
             SvgDecoder

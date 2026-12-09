@@ -234,7 +234,7 @@ fun AboutAppScreen(
                 )
                 AboutRow(
                     title = stringResource(Res.string.about_project_home),
-                    subtitle = "github.com/5151561/nodyssey",
+                    subtitle = "github.com/ningyvu/nodyssey",
                     icon = PlazaIcons.Code,
                     external = true,
                     onClick = { onOpenUri(AppLinks.PROJECT_HOME) },
@@ -587,9 +587,9 @@ private fun UnofficialNotice() {
 private const val UPDATE_NOTES_MAX_LINES = 8
 
 internal object AppLinks {
-    const val PROJECT_HOME = "https://github.com/5151561/nodyssey"
-    const val ISSUES = "https://github.com/5151561/nodyssey/issues"
-    const val RELEASES = "https://github.com/5151561/nodyssey/releases"
+    const val PROJECT_HOME = "https://github.com/ningyvu/nodyssey"
+    const val ISSUES = "https://github.com/ningyvu/nodyssey/issues"
+    const val RELEASES = "https://github.com/ningyvu/nodyssey/releases"
 
     /**
      * The project's own Telegram channel — where `release.yml` posts every build.

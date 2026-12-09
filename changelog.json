@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.28",
+      "tag": "v1.2.28",
+      "publishedOn": "2026-12-09",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.28",
+      "notes": "### 修复\n\n- 测评报告原文（行内与全屏）及带 ANSI 色彩的终端代码块改用 `TerminalGridText` 按真实字符单元格网格（ASCII 1 格、中文/全角 2 格）绘制，修复中英文混排表格与徽章列不对齐问题。"
+    },
+    {
       "versionName": "1.2.27",
       "tag": "v1.2.27",
       "publishedOn": "2026-12-09",

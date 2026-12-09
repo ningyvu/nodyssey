@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "stable",
-  "versionName": "1.2.27",
-  "tag": "v1.2.27",
+  "versionName": "1.2.28",
+  "tag": "v1.2.28",
   "publishedOn": "2026-12-09",
-  "notes": "### 修复\n\n- 重写大图页手势调度：双指触控立即接管避免被翻页或下拉关闭误抢；移除实时缩放的弹簧滞后，按双指焦点与点击位置锚定缩放，并按图片实际渲染边界裁剪平移范围，解决缩放不跟手与漂移问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.26...v1.2.27",
+  "notes": "### 修复\n\n- 测评报告原文（行内与全屏）及带 ANSI 色彩的终端代码块改用 `TerminalGridText` 按真实字符单元格网格（ASCII 1 格、中文/全角 2 格）绘制，修复中英文混排表格与徽章列不对齐问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.27...v1.2.28",
   "apk": {
-    "name": "nodyssey-1.2.27.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.27/nodyssey-1.2.27.apk",
+    "name": "nodyssey-1.2.28.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.28/nodyssey-1.2.28.apk",
     "sizeBytes": 6286267,
-    "sha256": "2f7eb237489be5b52524ad0a0a6a3ebe66e671c3c528cfbd4cbc1d86660cf8e1"
+    "sha256": "aa18559a261f0cdf229a363015e583f5c718f9359bf805ef16db7a9d29cf2e57"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.27"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.28"
 }

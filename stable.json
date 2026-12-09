@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "stable",
-  "versionName": "1.2.25",
-  "tag": "v1.2.25",
+  "versionName": "1.2.26",
+  "tag": "v1.2.26",
   "publishedOn": "2026-12-09",
-  "notes": "### 修复\n\n- 展开 CSS `font:` 简写并剥离 `@font-face`，绕过 AndroidSVG 1.4 丢弃 `font:` 简写的 Bug；并按 `textLength` 对等宽文本做水平锚点缩放，修复 NodeQuality 测评报告列对齐与字号偏移问题（Android）。\n\n### 调整\n\n- 应用内检查更新、更新日志与关于页项目链接切换至 `ningyvu/nodyssey`。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.24...v1.2.25",
+  "notes": "### 修复\n\n- 点开大图时直接复用正文已解码的内存缓存作为首帧占位并优先直读磁盘缓存（仅在点击「重试」时回源校验），同时避免内存缓存命中时挂起等待 DataStore，修复点开大图重新加载与首帧闪黑问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.25...v1.2.26",
   "apk": {
-    "name": "nodyssey-v1.2.25.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.25/nodyssey-v1.2.25.apk",
+    "name": "nodyssey-1.2.26.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.26/nodyssey-1.2.26.apk",
     "sizeBytes": 6269883,
-    "sha256": "9e575671ce30f8b2e1cd95729ba4100877e5958c0a51f5ad73e5c94c7043f6d8"
+    "sha256": "abc4e693f81d5f0662b24907057188e73ac800649971e4e50c0993b2d0e51c89"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.25"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.26"
 }

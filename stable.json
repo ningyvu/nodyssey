@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "stable",
-  "versionName": "1.2.26",
-  "tag": "v1.2.26",
+  "versionName": "1.2.27",
+  "tag": "v1.2.27",
   "publishedOn": "2026-12-09",
-  "notes": "### 修复\n\n- 点开大图时直接复用正文已解码的内存缓存作为首帧占位并优先直读磁盘缓存（仅在点击「重试」时回源校验），同时避免内存缓存命中时挂起等待 DataStore，修复点开大图重新加载与首帧闪黑问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.25...v1.2.26",
+  "notes": "### 修复\n\n- 重写大图页手势调度：双指触控立即接管避免被翻页或下拉关闭误抢；移除实时缩放的弹簧滞后，按双指焦点与点击位置锚定缩放，并按图片实际渲染边界裁剪平移范围，解决缩放不跟手与漂移问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.26...v1.2.27",
   "apk": {
-    "name": "nodyssey-1.2.26.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.26/nodyssey-1.2.26.apk",
-    "sizeBytes": 6269883,
-    "sha256": "abc4e693f81d5f0662b24907057188e73ac800649971e4e50c0993b2d0e51c89"
+    "name": "nodyssey-1.2.27.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.27/nodyssey-1.2.27.apk",
+    "sizeBytes": 6286267,
+    "sha256": "2f7eb237489be5b52524ad0a0a6a3ebe66e671c3c528cfbd4cbc1d86660cf8e1"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.26"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.27"
 }

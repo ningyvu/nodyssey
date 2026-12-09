@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.27",
+      "tag": "v1.2.27",
+      "publishedOn": "2026-12-09",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.27",
+      "notes": "### 修复\n\n- 重写大图页手势调度：双指触控立即接管避免被翻页或下拉关闭误抢；移除实时缩放的弹簧滞后，按双指焦点与点击位置锚定缩放，并按图片实际渲染边界裁剪平移范围，解决缩放不跟手与漂移问题。"
+    },
+    {
       "versionName": "1.2.26",
       "tag": "v1.2.26",
       "publishedOn": "2026-12-09",

@@ -22,12 +22,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 /**
- * Teaches Coil's SVG decoder the four things AndroidSVG never learned, and keeps every decoded SVG
+ * Teaches Coil's SVG decoder the five things AndroidSVG never learned, and keeps every decoded SVG
  * as a true vector [Picture] rather than a fixed-size bitmap.
  *
  * Coil renders SVG through AndroidSVG 1.4, which is an SVG 1.1 renderer. The gaps below broke a
- * whole genre of NodeSeek attachments — `Check.Place` reports, `TcpQuality` cards, and modern web
- * SVGs:
+ * whole genre of NodeSeek attachments — `Check.Place` reports, `NodeQuality`/`TcpQuality` cards,
+ * and modern web SVGs:
  *
  *  * **The CSS `ch` unit does not exist.** `SVG.Unit` is `px|em|ex|in|cm|mm|pt|pc|percent`, and a
  *    length it cannot name is fatal, not ignored: the parser throws `SVGParseException: Invalid
@@ -35,9 +35,13 @@ import kotlin.math.roundToInt
  *    on every rect and every text run in these files, so all of them failed to load. See post-881800.
  *
  *  * **`dominant-baseline` is not implemented** — it is absent from the parser's attribute enum, so
- *    the declaration is dropped. These reports centre each row's text in its coloured cell with
- *    `dominant-baseline: central`; without it every line is drawn a third of a line high and the
- *    ANSI background bars sit under the wrong text.
+ *    the declaration is dropped. Reports centre each row's text in its coloured cell with
+ *    `dominant-baseline: central` (or `dominant-baseline="middle"` as an XML attribute); without it
+ *    every line is drawn a third of a line high and the ANSI background bars sit under the wrong text.
+ *
+ *  * **CSS `white-space: pre` is ignored.** AndroidSVG honours XML `xml:space="preserve"` but drops
+ *    CSS `white-space: pre` / `pre-wrap`, collapsing runs of alignment spaces in character-grid
+ *    reports to a single space.
  *
  *  * **A character grid is not a grid in Android's fonts.** The document says its widest line is N
  *    characters and sizes itself `Nch`, which holds in a terminal and in a browser. Android draws
@@ -49,11 +53,12 @@ import kotlin.math.roundToInt
  *
  *  * **Modern CSS font stacks fall back to `Typeface.SERIF`.** AndroidSVG's `checkGenericFont`
  *    recognises only lowercase `serif`, `sans-serif`, `monospace`, `cursive`, and `fantasy`; modern
- *    stacks (`system-ui`, `-apple-system`, `PingFang SC`, `Noto Sans SC`, `ui-monospace`) and any
- *    `<text>` carrying `font-weight`/`font-style` with no `font-family` all fall through to
- *    `Typeface.SERIF` instead of the device's system font. [SystemSvgFontResolver] resolves modern
- *    system/UI/monospace font stacks with full weight support, and [rewriteForAndroidSvg] provides a
- *    low-specificity `system-ui` fallback for documents with text.
+ *    stacks (`system-ui`, `-apple-system`, `ui-monospace`) and any `<text>` carrying `font-weight`
+ *    or `font-style` with no `font-family` all fall through to `Typeface.SERIF`. [SystemSvgFontResolver]
+ *    resolves only CSS generic/system keywords (leaving named CJK/platform fonts like `SimHei`,
+ *    `PingFang SC`, or `Microsoft YaHei` to return null so monospace stacks keep walking down to
+ *    `monospace` instead of being hijacked into proportional sans-serif!), while
+ *    [rewriteForAndroidSvg] appends an appropriate generic fallback to stacks that omit one.
  *
  *  * **Coil's `SvgImage` omits `RenderOptions.viewPort` when `renderToBitmap = false`.** Calling
  *    `SVG.renderToCanvas(canvas, renderOptions)` with no explicit viewport makes AndroidSVG size the
@@ -232,11 +237,16 @@ internal class VectorSvgImage(
 }
 
 /**
- * Resolves modern CSS font families to the device's system typefaces instead of letting AndroidSVG
- * fall through every unrecognised name to `Typeface.SERIF`.
+ * Resolves modern CSS generic/system font keywords to the device's system typefaces instead of
+ * letting AndroidSVG fall through every unrecognised name to `Typeface.SERIF`.
  *
- * Unrecognised font names (including `SimHei` at the front of `Check.Place` monospace stacks) return
- * null so AndroidSVG keeps walking the document's own fallback list.
+ * Deliberately resolves ONLY CSS generic keywords (`system-ui`, `-apple-system`, `ui-monospace`,
+ * `ui-serif`, etc.) and returns null for all named fonts (`SimHei`, `PingFang SC`, `Microsoft YaHei`,
+ * `Noto Sans SC`, `Consolas`, etc.). Terminal reports routinely list CJK fonts *before* `monospace`
+ * (`"PingFang SC", "Microsoft YaHei", "Consolas", monospace`): returning a proportional typeface
+ * for those named CJK fonts short-circuits AndroidSVG's single-typeface loop and destroys monospace
+ * column alignment. Stacks without any generic keyword receive an inferred fallback keyword from
+ * [rewriteForAndroidSvg] instead.
  */
 internal object SystemSvgFontResolver : SVGExternalFileResolver() {
     private val registered = AtomicBoolean(false)
@@ -253,10 +263,10 @@ internal object SystemSvgFontResolver : SVGExternalFileResolver() {
     override fun resolveFont(fontFamily: String?, fontWeight: Int, fontStyle: String?): Typeface? {
         val family = fontFamily?.trim()?.lowercase(Locale.ROOT) ?: return null
         val group =
-            when {
-                family in SYSTEM_UI_FAMILIES -> FontGroup.SYSTEM_DEFAULT
-                family in MONOSPACE_FAMILIES -> FontGroup.MONOSPACE
-                family in SERIF_FAMILIES -> FontGroup.SERIF
+            when (family) {
+                in SYSTEM_UI_KEYWORDS -> FontGroup.SYSTEM_DEFAULT
+                in MONOSPACE_KEYWORDS -> FontGroup.MONOSPACE
+                in SERIF_KEYWORDS -> FontGroup.SERIF
                 else -> return null
             }
         val italic =
@@ -270,7 +280,7 @@ internal object SystemSvgFontResolver : SVGExternalFileResolver() {
                     FontGroup.MONOSPACE -> Typeface.MONOSPACE
                     FontGroup.SERIF -> Typeface.SERIF
                 }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (key.group == FontGroup.SYSTEM_DEFAULT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 Typeface.create(base, key.weight, key.italic)
             } else {
                 val style =
@@ -280,7 +290,7 @@ internal object SystemSvgFontResolver : SVGExternalFileResolver() {
                         key.italic -> Typeface.ITALIC
                         else -> Typeface.NORMAL
                     }
-                Typeface.create(base, style)
+                if (style == Typeface.NORMAL) base else Typeface.create(base, style)
             }
         }
     }
@@ -295,7 +305,7 @@ internal object SystemSvgFontResolver : SVGExternalFileResolver() {
 
     private const val BOLD_WEIGHT_THRESHOLD = 500
 
-    private val SYSTEM_UI_FAMILIES =
+    private val SYSTEM_UI_KEYWORDS =
         setOf(
             "system-ui",
             "-apple-system",
@@ -303,74 +313,18 @@ internal object SystemSvgFontResolver : SVGExternalFileResolver() {
             "ui-sans-serif",
             "ui-rounded",
             "sans-serif",
-            "roboto",
-            "google sans",
-            "google sans text",
-            "google sans flex",
-            "product sans",
-            "segoe ui",
-            "inter",
-            "helvetica neue",
-            "helvetica",
-            "arial",
-            "noto sans",
-            "noto sans sc",
-            "noto sans tc",
-            "noto sans cjk sc",
-            "noto sans cjk tc",
-            "pingfang sc",
-            "pingfang tc",
-            "hiragino sans gb",
-            "microsoft yahei",
-            "source han sans sc",
-            "source han sans cn",
-            "mi sans",
-            "misans",
-            "harmonyos sans",
-            "harmonyos sans sc",
-            "oppo sans",
-            "vivo sans",
-            "wenquanyi micro hei",
-            "droid sans",
         )
 
-    private val MONOSPACE_FAMILIES =
+    private val MONOSPACE_KEYWORDS =
         setOf(
             "ui-monospace",
             "monospace",
-            "sf mono",
-            "sfmono-regular",
-            "menlo",
-            "monaco",
-            "consolas",
-            "dejavu sans mono",
-            "liberation mono",
-            "jetbrains mono",
-            "fira code",
-            "cascadia code",
-            "cascadia mono",
-            "source code pro",
-            "roboto mono",
-            "ubuntu mono",
-            "courier new",
-            "courier",
-            "droid sans mono",
-            "noto sans mono",
         )
 
-    private val SERIF_FAMILIES =
+    private val SERIF_KEYWORDS =
         setOf(
             "ui-serif",
             "serif",
-            "georgia",
-            "times new roman",
-            "times",
-            "noto serif",
-            "noto serif sc",
-            "noto serif cjk sc",
-            "songti sc",
-            "simsun",
-            "source han serif sc",
         )
 }
 
@@ -422,12 +376,31 @@ internal fun rewriteForAndroidSvg(svg: String, metrics: SvgTextMetrics): String?
         out = out.replaceRange(root.range, absolute)
     }
 
-    // Emulating `dominant-baseline: central` with an explicit dy is only right for a document that
-    // asked for it, so this is gated on the document's own stylesheet saying so. A single dy shifts
-    // the whole run, tspans included: it moves the current text position, not one glyph.
-    if (CENTRAL_BASELINE.containsMatchIn(out)) {
-        out = TEXT_WITHOUT_DY.replace(out) { """<text dy="${metrics.centralBaselineDyEm.svgNumber()}em"""" }
-    }
+    // Emulating `dominant-baseline: central|middle` with an explicit `dy`. A stylesheet rule shifts
+    // every `<text>` lacking `dy=`; an inline attribute or inline style shifts only that `<text>`.
+    val dyEm = "${metrics.centralBaselineDyEm.svgNumber()}em"
+    val stylesheetHasCentralBaseline =
+        STYLE_BLOCK.findAll(out).any { CENTRAL_BASELINE_CSS.containsMatchIn(it.groupValues[2]) }
+    out =
+        if (stylesheetHasCentralBaseline) {
+            TEXT_WITHOUT_DY.replace(out) { """<text dy="$dyEm"""" }
+        } else {
+            TEXT_OPEN_TAG.replace(out) { tag ->
+                val raw = tag.value
+                val wantsCentral =
+                    CENTRAL_BASELINE_ATTR.containsMatchIn(raw) || CENTRAL_BASELINE_CSS.containsMatchIn(raw)
+                if (wantsCentral && !DY_ATTR.containsMatchIn(raw)) {
+                    raw.replaceFirst(TEXT_OPEN_PREFIX, """$1 dy="$dyEm"""")
+                } else {
+                    raw
+                }
+            }
+        }
+
+    // AndroidSVG ignores CSS `white-space: pre` / `pre-wrap` and collapses runs of spaces unless
+    // `xml:space="preserve"` is present. Mirror stylesheet rules onto `<svg>` and inline styles onto
+    // their own element so character-grid spacing matches the browser.
+    out = preservePreformattedWhitespace(out)
 
     // AndroidSVG falls back to `Typeface.SERIF` whenever `font-family` is unset on a styled `<text>`
     // (e.g. `<text font-weight="600">`) or when every named family in a stack fails to resolve.
@@ -437,6 +410,31 @@ internal fun rewriteForAndroidSvg(svg: String, metrics: SvgTextMetrics): String?
     }
 
     return out.takeIf { it != svg }
+}
+
+private fun preservePreformattedWhitespace(svg: String): String {
+    var out = svg
+    val stylesheetHasWhiteSpacePre =
+        STYLE_BLOCK.findAll(out).any { WHITE_SPACE_PRE_CSS.containsMatchIn(it.groupValues[2]) }
+    if (stylesheetHasWhiteSpacePre) {
+        ROOT_TAG.find(out)?.let { root ->
+            if (!XML_SPACE_ATTR.containsMatchIn(root.value)) {
+                val preserved = root.value.replaceFirst(SVG_OPEN_PREFIX, """$1 xml:space="preserve"""")
+                out = out.replaceRange(root.range, preserved)
+            }
+        }
+    } else if (WHITE_SPACE_PRE_CSS.containsMatchIn(out)) {
+        out =
+            TAG.replace(out) { tag ->
+                val raw = tag.value
+                if (WHITE_SPACE_PRE_CSS.containsMatchIn(raw) && !XML_SPACE_ATTR.containsMatchIn(raw)) {
+                    raw.replaceFirst(TAG_NAME_PREFIX, """$1 xml:space="preserve"""")
+                } else {
+                    raw
+                }
+            }
+    }
+    return out
 }
 
 private fun applySystemFontFallback(svg: String): String {
@@ -452,7 +450,7 @@ private fun applySystemFontFallback(svg: String): String {
         }
     }
 
-    // Append `system-ui` to any `font-family` list inside `<style>` that has no generic fallback.
+    // Append an inferred generic fallback to any `font-family` list inside `<style>` that has none.
     out =
         STYLE_BLOCK.replace(out) { style ->
             style.groupValues[1] + rewriteCssFontFamilies(style.groupValues[2]) + style.groupValues[3]
@@ -464,11 +462,11 @@ private fun applySystemFontFallback(svg: String): String {
             var rewritten = tag.value
             rewritten =
                 ATTR_FONT_FAMILY_DQ.replace(rewritten) { m ->
-                    m.groupValues[1] + ensureSystemFontFallback(m.groupValues[2]) + m.groupValues[3]
+                    m.groupValues[1] + ensureGenericFontFallback(m.groupValues[2]) + m.groupValues[3]
                 }
             rewritten =
                 ATTR_FONT_FAMILY_SQ.replace(rewritten) { m ->
-                    m.groupValues[1] + ensureSystemFontFallback(m.groupValues[2]) + m.groupValues[3]
+                    m.groupValues[1] + ensureGenericFontFallback(m.groupValues[2]) + m.groupValues[3]
                 }
             rewritten =
                 STYLE_ATTR_DQ.replace(rewritten) { m ->
@@ -486,18 +484,36 @@ private fun applySystemFontFallback(svg: String): String {
 
 private fun rewriteCssFontFamilies(css: String): String =
     CSS_FONT_FAMILY.replace(css) { m ->
-        m.groupValues[1] + ensureSystemFontFallback(m.groupValues[2])
+        m.groupValues[1] + ensureGenericFontFallback(m.groupValues[2])
     }
 
-private fun ensureSystemFontFallback(value: String): String {
+private fun ensureGenericFontFallback(value: String): String {
     val trimmed = value.trim()
     if (trimmed.isEmpty()) return value
-    val hasGeneric =
-        trimmed.split(',').any { entry ->
-            entry.trim().trim('"', '\'').lowercase(Locale.ROOT) in GENERIC_FONT_FAMILIES
+    val families =
+        trimmed
+            .split(',')
+            .map { it.trim().trim('"', '\'').lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+    if (families.any { it in GENERIC_FONT_FAMILIES }) return value
+    val fallback =
+        when {
+            families.any(::isMonospaceFamilyName) -> "ui-monospace"
+            families.any(::isSerifFamilyName) -> "ui-serif"
+            else -> "system-ui"
         }
-    return if (hasGeneric) value else "${value.trimEnd()}, system-ui"
+    return "${value.trimEnd()}, $fallback"
 }
+
+private fun isMonospaceFamilyName(name: String): Boolean =
+    "mono" in name ||
+        "code" in name ||
+        name in MONOSPACE_FAMILY_HINTS
+
+private fun isSerifFamilyName(name: String): Boolean =
+    "serif" in name ||
+        "song" in name ||
+        name in SERIF_FAMILY_HINTS
 
 /** How far right the longest line reaches once drawn, in px. Lengths here are already in em. */
 private fun widestDrawnLine(svg: String, metrics: SvgTextMetrics, fontSizePx: Float): Float =
@@ -541,16 +557,23 @@ private fun Float.svgNumber(): String =
     "%.4f".format(Locale.ROOT, this).trimEnd('0').trimEnd('.')
 
 private val TAG = Regex("""<[a-zA-Z/][^>]*>""")
+private val TAG_NAME_PREFIX = Regex("""^(<[a-zA-Z][a-zA-Z0-9:_-]*)\b""")
 private val CH_LENGTH = Regex("""(-?[0-9]*\.?[0-9]+)ch(?=["';\s)])""")
 private val ROOT_TAG = Regex("""<svg\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val SVG_OPEN_PREFIX = Regex("""^(<svg)\b""", RegexOption.IGNORE_CASE)
 private val ROOT_SIZE = Regex("""\b(width|height)="([0-9.]+)em"""")
 private val CSS_FONT_SIZE = Regex("""font-size\s*:\s*([0-9.]+)px""")
-private val CENTRAL_BASELINE = Regex("""dominant-baseline\s*:\s*(central|middle)""")
+private val CENTRAL_BASELINE_CSS = Regex("""dominant-baseline\s*:\s*(central|middle)\b""", RegexOption.IGNORE_CASE)
+private val CENTRAL_BASELINE_ATTR = Regex("""\bdominant-baseline\s*=\s*["'](central|middle)["']""", RegexOption.IGNORE_CASE)
+private val DY_ATTR = Regex("""\bdy\s*=""", RegexOption.IGNORE_CASE)
 private val TEXT_WITHOUT_DY = Regex("""<text\b(?![^>]*\bdy=)""")
+private val TEXT_OPEN_TAG = Regex("""<text\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val TEXT_OPEN_PREFIX = Regex("""^(<text)\b""", RegexOption.IGNORE_CASE)
 private val TEXT_ELEMENT = Regex("""<text\b([^>]*)>(.*?)</text>""", RegexOption.DOT_MATCHES_ALL)
 private val X_IN_EM = Regex("""\bx="(-?[0-9.]+)em"""")
 private val HAS_TEXT_ELEMENT = Regex("""<(?:text|tspan)\b""", RegexOption.IGNORE_CASE)
+private val WHITE_SPACE_PRE_CSS = Regex("""white-space\s*:\s*pre(?:-wrap)?\b""", RegexOption.IGNORE_CASE)
+private val XML_SPACE_ATTR = Regex("""\bxml:space\s*=""", RegexOption.IGNORE_CASE)
 private val FONT_FAMILY_ATTR = Regex("""\bfont-family\s*=""", RegexOption.IGNORE_CASE)
 private val STYLE_BLOCK = Regex("""(<style\b[^>]*>)(.*?)(</style>)""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val CSS_FONT_FAMILY = Regex("""(\bfont-family\s*:\s*)([^;{}]+)""", RegexOption.IGNORE_CASE)
@@ -567,10 +590,32 @@ private val GENERIC_FONT_FAMILIES =
         "cursive",
         "fantasy",
         "system-ui",
+        "-apple-system",
+        "blinkmacsystemfont",
         "ui-sans-serif",
         "ui-monospace",
         "ui-serif",
         "ui-rounded",
+    )
+
+private val MONOSPACE_FAMILY_HINTS =
+    setOf(
+        "consolas",
+        "menlo",
+        "monaco",
+        "courier",
+        "courier new",
+        "cascadia",
+        "inconsolata",
+        "hack",
+    )
+
+private val SERIF_FAMILY_HINTS =
+    setOf(
+        "georgia",
+        "times",
+        "times new roman",
+        "simsun",
     )
 
 /** CSS's initial `font-size`, used only when the document sets none of its own. */

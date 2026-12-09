@@ -196,24 +196,29 @@ class CompatSvgParserTest {
     }
 
     @Test
-    fun `system font resolver maps modern CSS stacks and leaves unknown names to fallback`() {
+    fun `system font resolver maps CSS generic keywords and leaves named fonts to fallback`() {
         val systemUi = SystemSvgFontResolver.resolveFont("system-ui", 400, "Normal")
         val boldApple = SystemSvgFontResolver.resolveFont("-apple-system", 700, "Normal")
-        val pingFang = SystemSvgFontResolver.resolveFont("PingFang SC", 400, "Normal")
-        val consolas = SystemSvgFontResolver.resolveFont("Consolas", 400, "Normal")
+        val uiMono = SystemSvgFontResolver.resolveFont("ui-monospace", 400, "Normal")
+        val uiSerif = SystemSvgFontResolver.resolveFont("ui-serif", 400, "Normal")
 
         assertNotNull(systemUi)
         assertNotNull(boldApple)
         assertTrue("Expected bold weight to be preserved", boldApple!!.isBold)
-        assertNotNull(pingFang)
-        assertNotNull(consolas)
-        // `SimHei` precedes `Consolas` in Check.Place reports and must keep falling through to monospace.
+        assertNotNull(uiMono)
+        assertNotNull(uiSerif)
+        // Named CJK/platform fonts must return null so stacks like `"PingFang SC", "Consolas", monospace`
+        // keep walking to `monospace` instead of being hijacked into proportional sans-serif.
         assertNull(SystemSvgFontResolver.resolveFont("SimHei", 400, "Normal"))
+        assertNull(SystemSvgFontResolver.resolveFont("PingFang SC", 400, "Normal"))
+        assertNull(SystemSvgFontResolver.resolveFont("Microsoft YaHei", 400, "Normal"))
+        assertNull(SystemSvgFontResolver.resolveFont("Noto Sans SC", 400, "Normal"))
+        assertNull(SystemSvgFontResolver.resolveFont("Consolas", 400, "Normal"))
         assertNull(SystemSvgFontResolver.resolveFont("UnknownBrandFont", 400, "Normal"))
     }
 
     @Test
-    fun `text documents get system-ui fallback without overriding explicit generic stacks`() {
+    fun `text documents get inferred generic fallbacks without overriding explicit generic stacks`() {
         val unstyled =
             rewriteForAndroidSvg(
                 """<svg viewBox="0 0 100 50"><text font-weight="600">你好</text></svg>""",
@@ -223,10 +228,17 @@ class CompatSvgParserTest {
 
         val customOnly =
             rewriteForAndroidSvg(
-                """<svg viewBox="0 0 100 50"><style>text { font-family: "CustomFont", "Other"; }</style><text>hi</text></svg>""",
+                """<svg viewBox="0 0 100 50"><style>text { font-family: "PingFang SC", "Microsoft YaHei"; }</style><text>hi</text></svg>""",
                 GridMetrics,
             )
-        assertTrue(customOnly!!, customOnly.contains("""font-family: "CustomFont", "Other", system-ui;"""))
+        assertTrue(customOnly!!, customOnly.contains("""font-family: "PingFang SC", "Microsoft YaHei", system-ui;"""))
+
+        val monoWithoutGeneric =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><style>text { font-family: "PingFang SC", "Consolas"; }</style><text>hi</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(monoWithoutGeneric!!, monoWithoutGeneric.contains("""font-family: "PingFang SC", "Consolas", ui-monospace;"""))
 
         val explicitSerif =
             rewriteForAndroidSvg(
@@ -237,10 +249,45 @@ class CompatSvgParserTest {
 
         val checkPlaceMono =
             rewriteForAndroidSvg(
-                """<svg viewBox="0 0 100 50"><style>* { font-family: SimHei, Consolas, monospace; }</style><text>hi</text></svg>""",
+                """<svg viewBox="0 0 100 50"><style>* { font-family: "PingFang SC", SimHei, Consolas, monospace; }</style><text>hi</text></svg>""",
                 GridMetrics,
             )
-        assertTrue(checkPlaceMono!!, checkPlaceMono.contains("font-family: SimHei, Consolas, monospace;"))
+        assertTrue(checkPlaceMono!!, checkPlaceMono.contains("""font-family: "PingFang SC", SimHei, Consolas, monospace;"""))
+    }
+
+    @Test
+    fun `css white-space pre adds xml space preserve so alignment spaces are not collapsed`() {
+        val fromStylesheet =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><style>text { white-space: pre; }</style><text>a    b</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(fromStylesheet!!, fromStylesheet.contains("""xml:space="preserve""""))
+
+        val fromInlineStyle =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><text style="white-space: pre">a    b</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(fromInlineStyle!!, fromInlineStyle.contains("""<text xml:space="preserve" style="white-space: pre">"""))
+
+        val alreadyPreserved =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50" xml:space="preserve"><style>text { white-space: pre; }</style><text>a    b</text></svg>""",
+                GridMetrics,
+            )
+        assertEquals(1, Regex("""xml:space="preserve"""").findAll(alreadyPreserved!!).count())
+    }
+
+    @Test
+    fun `inline dominant-baseline attribute shifts only that text element`() {
+        val rewritten =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><text dominant-baseline="middle" y="10">a</text><text y="20">b</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(rewritten!!, rewritten.contains("""<text dy="0.35em" dominant-baseline="middle" y="10">a</text>"""))
+        assertTrue(rewritten, rewritten.contains("""<text y="20">b</text>"""))
     }
 
     private suspend fun decodeVector(markup: String, size: Size) =

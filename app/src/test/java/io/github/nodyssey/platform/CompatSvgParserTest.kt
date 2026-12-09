@@ -1,8 +1,24 @@
 package io.github.nodyssey.platform
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import androidx.test.core.app.ApplicationProvider
+import coil3.BitmapImage
+import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.decode.DataSource
+import coil3.decode.ImageSource
+import coil3.fetch.SourceFetchResult
+import coil3.request.Options
+import coil3.size.Size
 import coil3.svg.Svg
+import coil3.svg.SvgDecoder
+import kotlinx.coroutines.test.runTest
 import okio.Buffer
+import okio.FileSystem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
+@OptIn(ExperimentalCoilApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CompatSvgParserTest {
@@ -132,6 +149,115 @@ class CompatSvgParserTest {
             ),
         )
     }
+
+    /**
+     * Issue #149: decoding with `renderToBitmap = false` must return a true vector image keeping its
+     * own intrinsic bounds instead of locking to whatever thumbnail or column box requested it first.
+     */
+    @Test
+    fun `vector decoding keeps intrinsic dimensions regardless of request size`() = runTest {
+        val markup =
+            """<svg viewBox="0 0 200 100" width="100%" height="100%"><rect width="200" height="100" fill="#ff0000"/></svg>"""
+
+        val thumbnail = decodeVector(markup, Size(64, 64))
+        val wideColumn = decodeVector(markup, Size(1010, 2000))
+
+        assertFalse("Vector SVG should not be marked sampled", thumbnail.isSampled)
+        assertFalse("Vector SVG should not pre-rasterise to a bitmap", thumbnail.image is BitmapImage)
+        assertEquals(200, thumbnail.image.width)
+        assertEquals(100, thumbnail.image.height)
+        assertEquals(200, wideColumn.image.width)
+        assertEquals(100, wideColumn.image.height)
+    }
+
+    /**
+     * Coil's stock `SvgImage` omits `RenderOptions.viewPort` when `renderToBitmap = false`, so
+     * AndroidSVG sizes the document to the entire `RecordingCanvas` while Compose's `ImagePainter`
+     * also scales by `drawSize / image.size`. Drawing onto a larger scaled canvas must stay confined
+     * to the scaled image bounds `[0..200, 0..100]`, not spill into `[200..400, 100..200]`.
+     */
+    @Test
+    fun `vector image renders inside its own bounds on a larger scaled canvas`() = runTest {
+        val markup =
+            """<svg viewBox="0 0 100 50">""" +
+                """<rect x="0" y="0" width="50" height="50" fill="#ff0000"/>""" +
+                """<rect x="50" y="0" width="50" height="50" fill="#0000ff"/>""" +
+                """</svg>"""
+        val decoded = decodeVector(markup, Size.ORIGINAL)
+        val bitmap = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.scale(2f, 2f)
+
+        decoded.image.draw(canvas)
+
+        assertEquals(Color.RED, bitmap.getPixel(50, 50))
+        assertEquals(Color.BLUE, bitmap.getPixel(150, 50))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(300, 150))
+    }
+
+    @Test
+    fun `system font resolver maps modern CSS stacks and leaves unknown names to fallback`() {
+        val systemUi = SystemSvgFontResolver.resolveFont("system-ui", 400, "Normal")
+        val boldApple = SystemSvgFontResolver.resolveFont("-apple-system", 700, "Normal")
+        val pingFang = SystemSvgFontResolver.resolveFont("PingFang SC", 400, "Normal")
+        val consolas = SystemSvgFontResolver.resolveFont("Consolas", 400, "Normal")
+
+        assertNotNull(systemUi)
+        assertNotNull(boldApple)
+        assertTrue("Expected bold weight to be preserved", boldApple!!.isBold)
+        assertNotNull(pingFang)
+        assertNotNull(consolas)
+        // `SimHei` precedes `Consolas` in Check.Place reports and must keep falling through to monospace.
+        assertNull(SystemSvgFontResolver.resolveFont("SimHei", 400, "Normal"))
+        assertNull(SystemSvgFontResolver.resolveFont("UnknownBrandFont", 400, "Normal"))
+    }
+
+    @Test
+    fun `text documents get system-ui fallback without overriding explicit generic stacks`() {
+        val unstyled =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><text font-weight="600">你好</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(unstyled!!, unstyled.contains("""<svg font-family="system-ui" viewBox="0 0 100 50">"""))
+
+        val customOnly =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><style>text { font-family: "CustomFont", "Other"; }</style><text>hi</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(customOnly!!, customOnly.contains("""font-family: "CustomFont", "Other", system-ui;"""))
+
+        val explicitSerif =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><style>text { font-family: Georgia, serif; }</style><text>hi</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(explicitSerif!!, explicitSerif.contains("font-family: Georgia, serif;"))
+
+        val checkPlaceMono =
+            rewriteForAndroidSvg(
+                """<svg viewBox="0 0 100 50"><style>* { font-family: SimHei, Consolas, monospace; }</style><text>hi</text></svg>""",
+                GridMetrics,
+            )
+        assertTrue(checkPlaceMono!!, checkPlaceMono.contains("font-family: SimHei, Consolas, monospace;"))
+    }
+
+    private suspend fun decodeVector(markup: String, size: Size) =
+        requireNotNull(
+            SvgDecoder
+                .Factory(parser = CompatSvgParser(), renderToBitmap = false)
+                .create(
+                    result =
+                    SourceFetchResult(
+                        source = ImageSource(source = Buffer().writeUtf8(markup), fileSystem = FileSystem.SYSTEM),
+                        mimeType = "image/svg+xml",
+                        dataSource = DataSource.MEMORY,
+                    ),
+                    options = Options(context = ApplicationProvider.getApplicationContext(), size = size),
+                    imageLoader = ImageLoader(ApplicationProvider.getApplicationContext()),
+                )?.decode(),
+        )
 
     /** A font in which the grid is exactly a grid: every character one `ch` wide. */
     private object GridMetrics : SvgTextMetrics {

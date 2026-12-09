@@ -6,11 +6,17 @@ import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import coil3.BitmapImage
 import coil3.ImageLoader
+import coil3.Uri
 import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
+import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
+import coil3.memory.MemoryCache
+import coil3.request.ImageRequest
 import coil3.request.Options
+import coil3.request.SuccessResult
+import coil3.size.Precision
 import coil3.size.Size
 import coil3.svg.Svg
 import coil3.svg.SvgDecoder
@@ -337,6 +343,59 @@ class CompatSvgParserTest {
         // `abcde` measures 5 * 0.6 * 15 = 45px against target 45px -> untouched.
         assertTrue(rewritten, rewritten.contains("""<text x="14" y="60" textLength="45" lengthAdjust="spacingAndGlyphs">abcde</text>"""))
     }
+
+    @Test
+    fun `reopening a cached vector svg at original size hits memory cache without re-fetching`() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val url = "https://nodequality.org/r/test/svg/ip.svg"
+            val markup = """<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="800" height="1000" fill="#111"/></svg>"""
+            var fetchCount = 0
+            val loader =
+                ImageLoader
+                    .Builder(context)
+                    .components {
+                        add(
+                            Fetcher.Factory<Uri> { _, _, _ ->
+                                Fetcher {
+                                    fetchCount++
+                                    SourceFetchResult(
+                                        source = ImageSource(source = Buffer().writeUtf8(markup), fileSystem = FileSystem.SYSTEM),
+                                        mimeType = "image/svg+xml",
+                                        dataSource = DataSource.NETWORK,
+                                    )
+                                }
+                            },
+                        )
+                        add(SvgDecoder.Factory(parser = CompatSvgParser(), renderToBitmap = false))
+                    }.build()
+
+            val inlineResult =
+                loader.execute(
+                    ImageRequest
+                        .Builder(context)
+                        .data(url)
+                        .size(1008, 1260)
+                        .precision(Precision.INEXACT)
+                        .build(),
+                )
+            assertTrue(inlineResult is SuccessResult)
+            assertEquals(1, fetchCount)
+
+            val viewerResult =
+                loader.execute(
+                    ImageRequest
+                        .Builder(context)
+                        .data(url)
+                        .size(Size.ORIGINAL)
+                        .precision(Precision.INEXACT)
+                        .placeholderMemoryCacheKey(MemoryCache.Key(url))
+                        .build(),
+                )
+            assertTrue(viewerResult is SuccessResult)
+            assertEquals(DataSource.MEMORY_CACHE, (viewerResult as SuccessResult).dataSource)
+            assertEquals(1, fetchCount)
+        }
 
     private suspend fun decodeVector(markup: String, size: Size) =
         requireNotNull(

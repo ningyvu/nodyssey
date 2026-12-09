@@ -46,10 +46,10 @@ import io.github.nodyssey.ui.resources.post_code_copied
 import io.github.nodyssey.ui.resources.report_open_fullscreen
 import io.github.plaza.core.ansi.AnsiSpan
 import io.github.plaza.designsys.component.PlazaIcons
+import io.github.plaza.designsys.component.TerminalGridText
 import io.github.plaza.designsys.component.TerminalGround
 import io.github.plaza.designsys.component.TerminalInk
 import io.github.plaza.designsys.component.rememberClipboardCopy
-import io.github.plaza.designsys.component.rememberTerminalText
 import io.github.plaza.designsys.theme.Sizes
 import io.github.plaza.designsys.theme.Spacing
 import org.jetbrains.compose.resources.stringResource
@@ -83,7 +83,6 @@ fun ReportSourceDialog(
         var zoom by remember(source) { mutableFloatStateOf(1f) }
         val copy = rememberClipboardCopy()
         val confirmation = stringResource(Res.string.post_code_copied)
-        val coloured = rememberTerminalText(source, spans)
 
         // The dialog is its own window, and so its own layout root, but it is composed from inside the
         // post's `SelectionContainer` and would inherit that container's `LocalSelectionRegistrar`.
@@ -130,11 +129,11 @@ fun ReportSourceDialog(
                     }
 
                     BoxWithFit(columns = columns, zoom = zoom, onZoom = { zoom = it }) { fontScale ->
-                        Text(
-                            text = coloured,
+                        TerminalGridText(
+                            text = source,
+                            spans = spans,
                             style = ReportTerminalStyle.scaledBy(fontScale),
                             color = TerminalInk,
-                            softWrap = false,
                         )
                     }
                 }
@@ -173,7 +172,6 @@ fun ReportSourceBlock(
     }
     val copy = rememberClipboardCopy()
     val confirmation = stringResource(Res.string.post_code_copied)
-    val coloured = rememberTerminalText(source, spans)
 
     Column(
         modifier = modifier
@@ -218,11 +216,11 @@ fun ReportSourceBlock(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.md, vertical = Spacing.xs),
             ) {
-                Text(
-                    text = coloured,
+                TerminalGridText(
+                    text = source,
+                    spans = spans,
                     style = ReportTerminalStyle.scaledBy(fitted * zoom),
                     color = TerminalInk,
-                    softWrap = false,
                 )
             }
         }

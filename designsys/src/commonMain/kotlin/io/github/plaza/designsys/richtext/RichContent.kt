@@ -97,6 +97,7 @@ import io.github.plaza.designsys.component.PlazaIcons
 import io.github.plaza.designsys.component.PlazaSpinner
 import io.github.plaza.designsys.component.SkippedImagePlaceholder
 import io.github.plaza.designsys.component.SpecTable
+import io.github.plaza.designsys.component.TerminalGridText
 import io.github.plaza.designsys.component.TerminalGround
 import io.github.plaza.designsys.component.TerminalInk
 import io.github.plaza.designsys.component.WrapCell
@@ -106,7 +107,6 @@ import io.github.plaza.designsys.component.asSpecTable
 import io.github.plaza.designsys.component.imageLoadFailureText
 import io.github.plaza.designsys.component.prefetchLinksOnPress
 import io.github.plaza.designsys.component.rememberClipboardCopy
-import io.github.plaza.designsys.component.rememberTerminalText
 import io.github.plaza.designsys.component.specTableFits
 import io.github.plaza.designsys.editor.previousGraphemeBoundary
 import io.github.plaza.designsys.image.ImageLoadFailure
@@ -997,7 +997,6 @@ fun CodeBlockView(node: RichNode.CodeBlock) {
     // in both themes — see [rememberTerminalText] for why that palette cannot move onto a light
     // surface. Ordinary code keeps the app's surface, where it has always been.
     val terminal = node.spans.isNotEmpty()
-    val code = rememberTerminalText(node.code, node.spans)
     val ground = if (terminal) TerminalGround else LocalPlazaLayers.current.inset
     val ink = if (terminal) TerminalInk else MaterialTheme.colorScheme.onSurface
     val chrome = if (terminal) TerminalInk.copy(alpha = TERMINAL_CHROME_ALPHA) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1024,12 +1023,7 @@ fun CodeBlockView(node: RichNode.CodeBlock) {
                 )
             }
             // Code must never reflow, so it scrolls sideways instead of wrapping.
-            Text(
-                text = code,
-                style = CodeStyle,
-                color = ink,
-                softWrap = false,
-                modifier =
+            val contentPadding =
                 Modifier
                     .horizontalScroll(rememberScrollState())
                     .padding(
@@ -1037,8 +1031,24 @@ fun CodeBlockView(node: RichNode.CodeBlock) {
                         end = Spacing.md,
                         top = if (language != null) Spacing.sm else Spacing.md,
                         bottom = Spacing.md,
-                    ),
-            )
+                    )
+            if (terminal) {
+                TerminalGridText(
+                    text = node.code,
+                    spans = node.spans,
+                    style = CodeStyle,
+                    color = ink,
+                    modifier = contentPadding,
+                )
+            } else {
+                Text(
+                    text = node.code,
+                    style = CodeStyle,
+                    color = ink,
+                    softWrap = false,
+                    modifier = contentPadding,
+                )
+            }
         }
 
         /*

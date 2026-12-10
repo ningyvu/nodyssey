@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.28",
-  "tag": "v1.2.28",
-  "publishedOn": "2026-12-09",
-  "notes": "### 修复\n\n- 测评报告原文（行内与全屏）及带 ANSI 色彩的终端代码块改用 `TerminalGridText` 按真实字符单元格网格（ASCII 1 格、中文/全角 2 格）绘制，修复中英文混排表格与徽章列不对齐问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.27...v1.2.28",
+  "versionName": "1.2.29",
+  "tag": "v1.2.29",
+  "publishedOn": "2026-12-10",
+  "notes": "### 修复\n\n- 修复 AndroidSVG 1.4 静默吞掉 `<text>` / `<tspan>` 中 XML 实体与数字字符引用（如 `Disney&#43;` 中的 `+`、`bash &lt;(curl ...)` 中的 `<`）导致的字符缺失和后续列向左错位问题，并对齐无提示线性字体测量标志与 `textLength` 容差。\n- 修复在帖子内下拉刷新查看最新回复后，返回列表刷新仍误提示有未读回帖的问题。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.28...v1.2.29",
   "apk": {
-    "name": "nodyssey-1.2.28.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.28/nodyssey-1.2.28.apk",
+    "name": "nodyssey-1.2.29.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.29/nodyssey-1.2.29.apk",
     "sizeBytes": 6286267,
-    "sha256": "aa18559a261f0cdf229a363015e583f5c718f9359bf805ef16db7a9d29cf2e57"
+    "sha256": "235b7553272834da42525cb248a9c1708567f697730133dfb296bcecb10576ce"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.28"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.29"
 }

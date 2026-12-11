@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+## 1.2.30 - 2026-12-11
+
+### 优化
+
+- 大图查看器回归官方 `Modifier.transformable` + `detectVerticalDragGestures` 组合，保留无限画框平移体验，去除实时捏合时的弹簧滞后并直接利用 `centroid` 与双击坐标做焦点缩放（带弹簧过冲保护）。
+- 测评报告原文（行内与全屏）及 ANSI 终端代码块回归官方 `Text(AnnotatedString)`，通过 `TextMeasurer` 按字体一次性测算并用比例无关的 `em` 字距与 `scaleX` 校准中文/全角字符、盲文与制表符列宽，保留原生划词选中并避免缩放时逐帧重测。
+
 ## 1.2.29 - 2026-12-10
 
 ### 修复

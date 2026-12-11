@@ -1,34 +1,26 @@
 package io.github.plaza.designsys.component
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import io.github.plaza.core.TerminalColumns
 import io.github.plaza.core.ansi.AnsiSpan
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /**
  * The ground a terminal block is drawn on, in both themes.
@@ -49,417 +41,168 @@ val TerminalGround = Color(0xFF282C34)
 val TerminalInk = Color(0xFFD7DAE0)
 
 /**
- * Paints the colour runs an ANSI decoder recovered back onto the text.
+ * Paints the colour runs an ANSI decoder recovered back onto the text and calibrates wide CJK /
+ * symbol advances so columns stay aligned inside an ordinary `Text`.
  *
  * A card that reads a report's colours for their *meaning* — a red 高风险 becoming the theme's error
  * colour — is a different job, and belongs to the app that knows what the report says. This is the
  * other one: the output as posted, drawn with the palette a terminal would have used, on
  * [TerminalGround].
+ *
+ * Android's `FontFamily.Monospace` advances ASCII at ~0.60em while fallback CJK (`Noto Sans CJK`)
+ * advances at ~1.00em — 1.67 cells instead of the 2 cells terminal tables pad for — and Braille /
+ * box-drawing fallbacks are wider than 1 cell. Measuring `"0"`, `"中"`, Braille, and box-drawing
+ * once per [FontFamily] and attaching scale-invariant `em` letter-spacing / `scaleX` spans keeps
+ * columns aligned across pinch zoom without re-measuring per frame and preserves native `Text`
+ * selection.
  */
 @Composable
 fun rememberTerminalText(
     text: String,
     spans: List<AnsiSpan>,
-): AnnotatedString = remember(text, spans) {
-    if (spans.isEmpty()) {
-        AnnotatedString(text)
-    } else {
-        buildAnnotatedString {
-            append(text)
-            spans.forEach { span ->
-                val fill = BACKGROUND.getOrElse(span.bg ?: -1) { Color.Unspecified }
-                addStyle(
-                    SpanStyle(
-                        color = inkFor(span.fg, fill),
-                        background = fill,
-                        fontWeight = if (span.bold) FontWeight.Bold else null,
-                        textDecoration = if (span.underline) TextDecoration.Underline else null,
-                    ),
-                    start = span.start,
-                    end = span.end,
-                )
-            }
+    style: TextStyle = TextStyle(fontFamily = FontFamily.Monospace),
+): AnnotatedString {
+    val adjustments = rememberTerminalCellAdjustments(style.fontFamily ?: FontFamily.Monospace)
+    return remember(text, spans, adjustments) {
+        buildTerminalAnnotatedString(text, spans, adjustments)
+    }
+}
+
+internal data class TerminalCellAdjustments(
+    val wideStyle: SpanStyle?,
+    val brailleStyle: SpanStyle?,
+    val boxDrawingStyle: SpanStyle?,
+) {
+    val isNoOp: Boolean
+        get() = wideStyle == null && brailleStyle == null && boxDrawingStyle == null
+}
+
+@Composable
+private fun rememberTerminalCellAdjustments(fontFamily: FontFamily): TerminalCellAdjustments {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(fontFamily, textMeasurer, density) {
+        val refStyle =
+            TextStyle(
+                fontFamily = fontFamily,
+                fontSize = METRIC_REF_SIZE_SP.sp,
+                letterSpacing = 0.sp,
+            )
+        val emPx = with(density) { METRIC_REF_SIZE_SP.sp.toPx() }.coerceAtLeast(1f)
+        val cellEm = measureAdvanceEm(textMeasurer, ZERO_SAMPLE, refStyle, emPx)
+        if (cellEm <= 0f) {
+            TerminalCellAdjustments(wideStyle = null, brailleStyle = null, boxDrawingStyle = null)
+        } else {
+            val wideEm = measureAdvanceEm(textMeasurer, WIDE_SAMPLE, refStyle, emPx)
+            val brailleEm = measureAdvanceEm(textMeasurer, BRAILLE_SAMPLE, refStyle, emPx)
+            val boxEm = measureAdvanceEm(textMeasurer, BOX_DRAWING_SAMPLE, refStyle, emPx)
+            TerminalCellAdjustments(
+                wideStyle = cellStyleFor(actualEm = wideEm, targetEm = cellEm * 2f),
+                brailleStyle = cellStyleFor(actualEm = brailleEm, targetEm = cellEm),
+                boxDrawingStyle = cellStyleFor(actualEm = boxEm, targetEm = cellEm),
+            )
         }
     }
+}
+
+private fun measureAdvanceEm(
+    textMeasurer: TextMeasurer,
+    sample: String,
+    style: TextStyle,
+    emPx: Float,
+): Float {
+    val result = textMeasurer.measure(sample, style, softWrap = false, maxLines = 1)
+    val widthPx = (result.getLineRight(0) - result.getLineLeft(0)).coerceAtLeast(0f)
+    return widthPx / sample.length / emPx
 }
 
 /**
- * Draws ANSI terminal output on a true character-cell grid so CJK and ASCII columns stay aligned.
- *
- * Hand-rolled over Compose `Canvas` + [TextMeasurer] instead of a plain `Text(AnnotatedString)`:
- * Android's `FontFamily.Monospace` advances ASCII at ~0.60em while fallback CJK (`Noto Sans CJK`)
- * advances at ~1.00em — 1.67 cells instead of the 2 cells every terminal report pads for — and
- * Braille / box-drawing fallbacks vary by OEM. Every line carrying Chinese labels therefore drifted
- * left proportionally to its CJK count. Drawing each non-ASCII glyph centred inside its exact
- * `TerminalColumns.cellsOf(cp) * cellWidth` slot (and scaling down any symbol wider than its slot)
- * restores true 80-column terminal alignment across Android, Desktop JVM, and iOS without bundling
- * a multi-megabyte CJK monospace font. Revisit if Compose adds native per-grapheme cell-grid
- * justification.
+ * Returns a scale-invariant [SpanStyle] that brings a character whose natural advance is [actualEm]
+ * to [targetEm]: positive `letterSpacing` in `em` when narrower than its cell budget, or horizontal
+ * `scaleX` when wider so adjacent glyphs do not overlap.
  */
-@Composable
-fun TerminalGridText(
+internal fun cellStyleFor(
+    actualEm: Float,
+    targetEm: Float,
+): SpanStyle? {
+    if (actualEm <= 0f || targetEm <= 0f) return null
+    val deltaEm = targetEm - actualEm
+    return when {
+        abs(deltaEm) <= CELL_ADJUST_EPSILON_EM -> null
+        deltaEm > 0f -> SpanStyle(letterSpacing = deltaEm.em)
+        else -> SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = targetEm / actualEm))
+    }
+}
+
+internal fun buildTerminalAnnotatedString(
     text: String,
     spans: List<AnsiSpan>,
-    style: TextStyle,
-    modifier: Modifier = Modifier,
-    color: Color = TerminalInk,
-) {
-    val coloured = rememberTerminalText(text, spans)
-    val model = remember(text, spans, color) { buildTerminalGrid(text, spans, color) }
-    val textMeasurer = rememberTextMeasurer(cacheSize = 0)
-    val density = LocalDensity.current
-
-    val layout =
-        remember(model, style, density, textMeasurer) {
-            measureTerminalGrid(model, style, textMeasurer)
-        }
-
-    val widthDp = with(density) { layout.widthPx.toDp() }
-    val heightDp = with(density) { layout.heightPx.toDp() }
-
-    Canvas(
-        modifier = modifier
-            .size(width = widthDp, height = heightDp)
-            .semantics { this.text = coloured },
-    ) {
-        val cellWidth = layout.cellWidth
-        val lineHeight = layout.lineHeight
-
-        for (bg in model.bgRuns) {
-            drawRect(
-                color = bg.color,
-                topLeft = Offset(bg.startCol * cellWidth, bg.row * lineHeight),
-                size = Size((bg.endCol - bg.startCol) * cellWidth, lineHeight),
+    adjustments: TerminalCellAdjustments,
+): AnnotatedString {
+    if (spans.isEmpty() && adjustments.isNoOp) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        spans.forEach { span ->
+            val fill = BACKGROUND.getOrElse(span.bg ?: -1) { Color.Unspecified }
+            addStyle(
+                SpanStyle(
+                    color = inkFor(span.fg, fill),
+                    background = fill,
+                    fontWeight = if (span.bold) FontWeight.Bold else null,
+                    textDecoration = if (span.underline) TextDecoration.Underline else null,
+                ),
+                start = span.start,
+                end = span.end,
             )
         }
-
-        for (run in layout.measuredRuns) {
-            val slotLeft = run.col * cellWidth
-            val slotWidth = run.cellCount * cellWidth
-            val rowTop = run.row * lineHeight
-            val firstBaseline = run.layoutResult.firstBaseline
-            val y = if (firstBaseline.isFinite()) rowTop + (layout.baseline - firstBaseline) else rowTop
-            val glyphWidth = run.glyphWidth
-
-            if (run.isAsciiRun) {
-                if (glyphWidth > 0f && abs(glyphWidth - slotWidth) > ASCII_DRIFT_TOLERANCE_PX) {
-                    val scaleX = slotWidth / glyphWidth
-                    withTransform({ scale(scaleX = scaleX, scaleY = 1f, pivot = Offset(slotLeft, rowTop)) }) {
-                        drawText(textLayoutResult = run.layoutResult, color = run.color, topLeft = Offset(slotLeft, y))
-                    }
-                } else {
-                    drawText(textLayoutResult = run.layoutResult, color = run.color, topLeft = Offset(slotLeft, y))
-                }
-            } else if (glyphWidth > slotWidth && glyphWidth > 0f) {
-                val scaleX = slotWidth / glyphWidth
-                withTransform({ scale(scaleX = scaleX, scaleY = 1f, pivot = Offset(slotLeft, rowTop)) }) {
-                    drawText(textLayoutResult = run.layoutResult, color = run.color, topLeft = Offset(slotLeft, y))
-                }
-            } else {
-                val x = slotLeft + (slotWidth - glyphWidth) / 2f
-                drawText(textLayoutResult = run.layoutResult, color = run.color, topLeft = Offset(x, y))
-            }
+        if (!adjustments.isNoOp) {
+            appendCellAdjustmentSpans(text, adjustments)
         }
     }
 }
 
-internal data class TerminalBgRun(
-    val row: Int,
-    val startCol: Int,
-    val endCol: Int,
-    val color: Color,
-)
-
-internal data class TerminalTextRun(
-    val row: Int,
-    val col: Int,
-    val cellCount: Int,
-    val text: String,
-    val color: Color,
-    val bold: Boolean,
-    val underline: Boolean,
-    val isAsciiRun: Boolean,
-)
-
-internal data class TerminalGridModel(
-    val lineCount: Int,
-    val columns: Int,
-    val bgRuns: List<TerminalBgRun>,
-    val textRuns: List<TerminalTextRun>,
-)
-
-private data class ResolvedSpan(
-    val start: Int,
-    val end: Int,
-    val color: Color,
-    val background: Color,
-    val bold: Boolean,
-    val underline: Boolean,
-)
-
-private data class GlyphCacheKey(
-    val text: String,
-    val bold: Boolean,
-    val underline: Boolean,
-)
-
-private data class MeasuredTerminalRun(
-    val row: Int,
-    val col: Int,
-    val cellCount: Int,
-    val color: Color,
-    val isAsciiRun: Boolean,
-    val layoutResult: TextLayoutResult,
-    val glyphWidth: Float,
-)
-
-private data class TerminalGridLayout(
-    val cellWidth: Float,
-    val lineHeight: Float,
-    val baseline: Float,
-    val widthPx: Int,
-    val heightPx: Int,
-    val measuredRuns: List<MeasuredTerminalRun>,
-)
-
-internal fun buildTerminalGrid(
+private fun AnnotatedString.Builder.appendCellAdjustmentSpans(
     text: String,
-    spans: List<AnsiSpan>,
-    defaultColor: Color = TerminalInk,
-): TerminalGridModel {
-    val resolvedSpans =
-        (if (spans.size <= 1) spans else spans.sortedBy { it.start }).map { span ->
-            val fill = BACKGROUND.getOrElse(span.bg ?: -1) { Color.Unspecified }
-            val ink = inkFor(span.fg, fill).takeIf { it.isSpecified } ?: defaultColor
-            ResolvedSpan(
-                start = span.start,
-                end = span.end,
-                color = ink,
-                background = fill,
-                bold = span.bold,
-                underline = span.underline,
-            )
-        }
-
-    val bgRuns = mutableListOf<TerminalBgRun>()
-    val textRuns = mutableListOf<TerminalTextRun>()
-
-    var openBgRow = -1
-    var openBgStartCol = 0
-    var openBgEndCol = 0
-    var openBgColor = Color.Unspecified
-
-    fun flushBg() {
-        if (openBgRow >= 0 && openBgEndCol > openBgStartCol && openBgColor.isSpecified) {
-            bgRuns += TerminalBgRun(openBgRow, openBgStartCol, openBgEndCol, openBgColor)
-        }
-        openBgRow = -1
-        openBgColor = Color.Unspecified
-    }
-
-    val asciiBuffer = StringBuilder()
-    var asciiRow = -1
-    var asciiStartCol = 0
-    var asciiEndCol = 0
-    var asciiColor = defaultColor
-    var asciiBold = false
-    var asciiUnderline = false
-
-    fun flushAscii() {
-        if (asciiBuffer.isEmpty()) return
-        val content = if (asciiUnderline) asciiBuffer.toString() else asciiBuffer.toString().trimEnd(' ')
-        if (content.isNotEmpty()) {
-            textRuns +=
-                TerminalTextRun(
-                    row = asciiRow,
-                    col = asciiStartCol,
-                    cellCount = content.length,
-                    text = content,
-                    color = asciiColor,
-                    bold = asciiBold,
-                    underline = asciiUnderline,
-                    isAsciiRun = true,
-                )
-        }
-        asciiBuffer.setLength(0)
-        asciiRow = -1
-    }
-
-    var row = 0
-    var col = 0
-    var maxCol = 0
-    var spanIndex = 0
+    adjustments: TerminalCellAdjustments,
+) {
+    var runStart = -1
+    var runStyle: SpanStyle? = null
     var index = 0
 
     while (index < text.length) {
-        while (spanIndex < resolvedSpans.size && resolvedSpans[spanIndex].end <= index) {
-            spanIndex++
-        }
-        val active = resolvedSpans.getOrNull(spanIndex)?.takeIf { index in it.start until it.end }
-        val ink = active?.color ?: defaultColor
-        val fill = active?.background ?: Color.Unspecified
-        val bold = active?.bold ?: false
-        val underline = active?.underline ?: false
-
         val codePoint = TerminalColumns.codePointAt(text, index)
         val step = TerminalColumns.charCount(codePoint)
-
-        if (codePoint == '\n'.code) {
-            flushAscii()
-            flushBg()
-            maxCol = maxOf(maxCol, col)
-            row++
-            col = 0
-            index += step
-            continue
+        val style =
+            when {
+                TerminalColumns.cellsOf(codePoint) == 2 -> adjustments.wideStyle
+                codePoint in BRAILLE_START..BRAILLE_END -> adjustments.brailleStyle
+                codePoint in BOX_DRAWING_START..BLOCK_ELEMENTS_END -> adjustments.boxDrawingStyle
+                else -> null
+            }
+        if (style != runStyle) {
+            if (runStyle != null && runStart >= 0) {
+                addStyle(runStyle, start = runStart, end = index)
+            }
+            runStyle = style
+            runStart = if (style != null) index else -1
         }
-
-        val cells = TerminalColumns.cellsOf(codePoint)
-
-        if (fill.isSpecified) {
-            if (openBgRow == row && openBgEndCol == col && openBgColor == fill) {
-                openBgEndCol += cells
-            } else {
-                flushBg()
-                openBgRow = row
-                openBgStartCol = col
-                openBgEndCol = col + cells
-                openBgColor = fill
-            }
-        } else {
-            flushBg()
-        }
-
-        if (codePoint in ASCII_PRINTABLE_START..ASCII_PRINTABLE_END) {
-            if (codePoint == ' '.code && !underline) {
-                flushAscii()
-                col += cells
-                index += step
-                continue
-            }
-            val canExtend =
-                asciiBuffer.isNotEmpty() &&
-                    asciiRow == row &&
-                    asciiEndCol == col &&
-                    asciiColor == ink &&
-                    asciiBold == bold &&
-                    asciiUnderline == underline
-            if (!canExtend) {
-                flushAscii()
-                asciiRow = row
-                asciiStartCol = col
-                asciiEndCol = col
-                asciiColor = ink
-                asciiBold = bold
-                asciiUnderline = underline
-            }
-            asciiBuffer.append(codePoint.toChar())
-            asciiEndCol += cells
-            col += cells
-            index += step
-        } else {
-            flushAscii()
-            var endIdx = index + step
-            while (endIdx < text.length) {
-                val nextCp = TerminalColumns.codePointAt(text, endIdx)
-                if (isCombiningOrVariationSelector(nextCp)) {
-                    endIdx += TerminalColumns.charCount(nextCp)
-                } else {
-                    break
-                }
-            }
-            textRuns +=
-                TerminalTextRun(
-                    row = row,
-                    col = col,
-                    cellCount = cells,
-                    text = text.substring(index, endIdx),
-                    color = ink,
-                    bold = bold,
-                    underline = underline,
-                    isAsciiRun = false,
-                )
-            col += cells
-            index = endIdx
-        }
+        index += step
     }
-
-    flushAscii()
-    flushBg()
-    maxCol = maxOf(maxCol, col)
-
-    return TerminalGridModel(
-        lineCount = row + 1,
-        columns = maxCol,
-        bgRuns = bgRuns,
-        textRuns = textRuns,
-    )
+    if (runStyle != null && runStart >= 0) {
+        addStyle(runStyle, start = runStart, end = text.length)
+    }
 }
 
-private fun measureTerminalGrid(
-    model: TerminalGridModel,
-    style: TextStyle,
-    textMeasurer: TextMeasurer,
-): TerminalGridLayout {
-    val regularStyle =
-        style.copy(
-            color = Color.Unspecified,
-            fontWeight = FontWeight.Normal,
-            textDecoration = TextDecoration.None,
-        )
-    val boldStyle = regularStyle.copy(fontWeight = FontWeight.Bold)
-    val underlineStyle = regularStyle.copy(textDecoration = TextDecoration.Underline)
-    val boldUnderlineStyle = boldStyle.copy(textDecoration = TextDecoration.Underline)
-
-    val sample = textMeasurer.measure(CELL_MEASURE_SAMPLE, regularStyle, softWrap = false, maxLines = 1)
-    val cellWidth = ((sample.getLineRight(0) - sample.getLineLeft(0)) / CELL_MEASURE_SAMPLE.length).coerceAtLeast(1f)
-    val lineHeight = sample.size.height.toFloat().coerceAtLeast(1f)
-    val baseline = sample.firstBaseline
-
-    val cache = HashMap<GlyphCacheKey, TextLayoutResult>()
-    val measured =
-        model.textRuns.map { run ->
-            val runStyle =
-                when {
-                    run.bold && run.underline -> boldUnderlineStyle
-                    run.bold -> boldStyle
-                    run.underline -> underlineStyle
-                    else -> regularStyle
-                }
-            val layoutResult =
-                cache.getOrPut(GlyphCacheKey(run.text, run.bold, run.underline)) {
-                    textMeasurer.measure(run.text, runStyle, softWrap = false, maxLines = 1)
-                }
-            MeasuredTerminalRun(
-                row = run.row,
-                col = run.col,
-                cellCount = run.cellCount,
-                color = run.color,
-                isAsciiRun = run.isAsciiRun,
-                layoutResult = layoutResult,
-                glyphWidth = (layoutResult.getLineRight(0) - layoutResult.getLineLeft(0)).coerceAtLeast(0f),
-            )
-        }
-
-    return TerminalGridLayout(
-        cellWidth = cellWidth,
-        lineHeight = lineHeight,
-        baseline = baseline,
-        widthPx = ceil(model.columns * cellWidth).roundToInt().coerceAtLeast(1),
-        heightPx = ceil(model.lineCount * lineHeight).roundToInt().coerceAtLeast(1),
-        measuredRuns = measured,
-    )
-}
-
-private fun isCombiningOrVariationSelector(codePoint: Int): Boolean =
-    codePoint in 0x0300..0x036F ||
-        codePoint == 0xFE0E ||
-        codePoint == 0xFE0F
-
-private const val ASCII_PRINTABLE_START = 0x20
-private const val ASCII_PRINTABLE_END = 0x7E
-private const val ASCII_DRIFT_TOLERANCE_PX = 1.5f
-private const val CELL_MEASURE_SAMPLE = "00000000000000000000"
+private const val METRIC_REF_SIZE_SP = 100f
+private const val CELL_ADJUST_EPSILON_EM = 0.01f
+private const val ZERO_SAMPLE = "0000000000"
+private const val WIDE_SAMPLE = "\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D"
+private const val BRAILLE_SAMPLE = "\u28FF\u28FF\u28FF\u28FF\u28FF\u28FF\u28FF\u28FF\u28FF\u28FF"
+private const val BOX_DRAWING_SAMPLE = "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+private const val BRAILLE_START = 0x2800
+private const val BRAILLE_END = 0x28FF
+private const val BOX_DRAWING_START = 0x2500
+private const val BLOCK_ELEMENTS_END = 0x259F
 
 /**
  * The colour a run is drawn in, decided against the fill it sits on rather than looked up on its own.

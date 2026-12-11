@@ -1,67 +1,76 @@
 package io.github.plaza.designsys.component
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.unit.em
 import io.github.plaza.core.ansi.AnsiDecoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class TerminalGridTest {
     @Test
-    fun `cjk and ascii labels place their values at the same terminal column`() {
-        val sample =
-            """
-            自治系统号：            AS53340
-            组织：                  VegasNAP
-            使用地：                [US]美国
-            Tor:                    NO
-            """.trimIndent()
+    fun `cellStyleFor pads narrower wide glyphs with em letterSpacing and scales wider symbols down`() {
+        // Monospace 0 = 0.60em -> 2 cells = 1.20em; CJK = 1.00em -> +0.20em letterSpacing.
+        val wide = cellStyleFor(actualEm = 1.0f, targetEm = 1.2f)
+        assertNotNull(wide)
+        assertEquals(0.2f.em.value, wide.letterSpacing.value, 0.001f)
+        assertNull(wide.textGeometricTransform)
 
-        val grid = buildTerminalGrid(sample, emptyList())
+        // Braille = 0.75em vs 1 cell = 0.60em -> scaleX = 0.80 so bars do not overflow.
+        val braille = cellStyleFor(actualEm = 0.75f, targetEm = 0.6f)
+        assertNotNull(braille)
+        assertEquals(0.8f, braille.textGeometricTransform!!.scaleX, 0.001f)
 
-        val valueCols =
-            listOf("AS53340", "VegasNAP", "[US]", "NO").map { token ->
-                grid.textRuns.first { it.text.startsWith(token) }.col
-            }
-        assertEquals(listOf(24, 24, 24, 24), valueCols)
+        // Already aligned within epsilon -> no span needed.
+        assertNull(cellStyleFor(actualEm = 1.204f, targetEm = 1.2f))
     }
 
     @Test
-    fun `contiguous background spans merge across spaces and cjk and stop at newlines`() {
-        val decoded =
-            AnsiDecoder.decode(
-                "\u001B[42m 极低 \u001B[43m 中等 \u001B[0m\n\u001B[41m 机房 \u001B[0m.",
+    fun `buildTerminalAnnotatedString coalesces wide and symbol runs while leaving pure ascii untouched`() {
+        val wideStyle = SpanStyle(letterSpacing = 0.2f.em)
+        val brailleStyle = SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = 0.8f))
+        val boxStyle = SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = 0.75f))
+        val adjustments =
+            TerminalCellAdjustments(
+                wideStyle = wideStyle,
+                brailleStyle = brailleStyle,
+                boxDrawingStyle = boxStyle,
             )
-        val grid = buildTerminalGrid(decoded.text, decoded.spans)
 
-        assertEquals(2, grid.lineCount)
-        assertEquals(3, grid.bgRuns.size)
-        // Row 0: " 极低 " -> 1 + 2 + 2 + 1 = 6 cells [0..6), " 中等 " -> 6 cells [6..12)
-        assertEquals(0, grid.bgRuns[0].row)
-        assertEquals(0, grid.bgRuns[0].startCol)
-        assertEquals(6, grid.bgRuns[0].endCol)
-        assertEquals(0, grid.bgRuns[1].row)
-        assertEquals(6, grid.bgRuns[1].startCol)
-        assertEquals(12, grid.bgRuns[1].endCol)
-        // Row 1: " 机房 " -> 6 cells [0..6)
-        assertEquals(1, grid.bgRuns[2].row)
-        assertEquals(0, grid.bgRuns[2].startCol)
-        assertEquals(6, grid.bgRuns[2].endCol)
+        // Pure ASCII gets zero adjustment spans.
+        val ascii = buildTerminalAnnotatedString("AS53340  100ms", emptyList(), adjustments)
+        assertEquals(0, ascii.spanStyles.size)
+
+        // Mixed CJK, ASCII, Braille, and box drawing produce one span per contiguous class run.
+        val text = "自治：  ⣿⡿──OK"
+        val mixed = buildTerminalAnnotatedString(text, emptyList(), adjustments)
+        val byRange = mixed.spanStyles.associate { (it.start until it.end) to it.item }
+        assertEquals(3, byRange.size)
+        assertEquals(wideStyle, byRange[0 until 3]) // "自治："
+        assertEquals(brailleStyle, byRange[5 until 7]) // "⣿⡿"
+        assertEquals(boxStyle, byRange[7 until 9]) // "──"
     }
 
     @Test
-    fun `cjk verdict row aligns each badge under its ascii provider header`() {
-        val sample =
-            """
-            服务商：  TikTok   Disney+  Netflix Youtube  AmazonPV  Reddit   ChatGPT
-            状态：     解锁     解锁     解锁     解锁     解锁     解锁     解锁
-            """.trimIndent()
+    fun `ansi colour spans coexist with wide character alignment spans`() {
+        val decoded = AnsiDecoder.decode("\u001B[41m 机房 \u001B[0m.")
+        val wideStyle = SpanStyle(letterSpacing = 0.2f.em)
+        val adjustments =
+            TerminalCellAdjustments(
+                wideStyle = wideStyle,
+                brailleStyle = null,
+                boxDrawingStyle = null,
+            )
 
-        val grid = buildTerminalGrid(sample, emptyList())
-
-        val chatGptCol = grid.textRuns.first { it.text.contains("ChatGPT") }.let { run ->
-            run.col + run.text.indexOf("ChatGPT")
-        }
-        val lastBadgeStartCol = grid.textRuns.filter { it.row == 1 && it.text == "解" }.last().col
-        // "ChatGPT" starts at col 64, "解锁" starts at col 65 (centred under the 7-cell header).
-        assertEquals(chatGptCol + 1, lastBadgeStartCol)
+        val result = buildTerminalAnnotatedString(decoded.text, decoded.spans, adjustments)
+        assertEquals(2, result.spanStyles.size)
+        // ANSI span covers the full " 机房 " badge; wide adjustment covers only "机房".
+        assertEquals(0, result.spanStyles[0].start)
+        assertEquals(4, result.spanStyles[0].end)
+        assertEquals(1, result.spanStyles[1].start)
+        assertEquals(3, result.spanStyles[1].end)
+        assertEquals(wideStyle, result.spanStyles[1].item)
     }
 }

@@ -46,10 +46,10 @@ import io.github.nodyssey.ui.resources.post_code_copied
 import io.github.nodyssey.ui.resources.report_open_fullscreen
 import io.github.plaza.core.ansi.AnsiSpan
 import io.github.plaza.designsys.component.PlazaIcons
-import io.github.plaza.designsys.component.TerminalGridText
 import io.github.plaza.designsys.component.TerminalGround
 import io.github.plaza.designsys.component.TerminalInk
 import io.github.plaza.designsys.component.rememberClipboardCopy
+import io.github.plaza.designsys.component.rememberTerminalText
 import io.github.plaza.designsys.theme.Sizes
 import io.github.plaza.designsys.theme.Spacing
 import org.jetbrains.compose.resources.stringResource
@@ -81,6 +81,7 @@ fun ReportSourceDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         var zoom by remember(source) { mutableFloatStateOf(1f) }
+        val coloured = rememberTerminalText(source, spans, style = ReportTerminalStyle)
         val copy = rememberClipboardCopy()
         val confirmation = stringResource(Res.string.post_code_copied)
 
@@ -129,11 +130,11 @@ fun ReportSourceDialog(
                     }
 
                     BoxWithFit(columns = columns, zoom = zoom, onZoom = { zoom = it }) { fontScale ->
-                        TerminalGridText(
-                            text = source,
-                            spans = spans,
+                        Text(
+                            text = coloured,
                             style = ReportTerminalStyle.scaledBy(fontScale),
                             color = TerminalInk,
+                            softWrap = false,
                         )
                     }
                 }
@@ -167,6 +168,7 @@ fun ReportSourceBlock(
     modifier: Modifier = Modifier,
 ) {
     var zoom by rememberSaveable(source) { mutableFloatStateOf(1f) }
+    val coloured = rememberTerminalText(source, spans, style = ReportTerminalStyle)
     val transform = rememberTransformableState { _, zoomChange, _, _ ->
         zoom = (zoom * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
     }
@@ -216,11 +218,11 @@ fun ReportSourceBlock(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.md, vertical = Spacing.xs),
             ) {
-                TerminalGridText(
-                    text = source,
-                    spans = spans,
+                Text(
+                    text = coloured,
                     style = ReportTerminalStyle.scaledBy(fitted * zoom),
                     color = TerminalInk,
+                    softWrap = false,
                 )
             }
         }

@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.31",
+      "tag": "v1.2.31",
+      "publishedOn": "2026-12-11",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.31",
+      "notes": "### 修复\n\n- 测评报告原文与 ANSI 终端块改按实际渲染字号测算样本步进差，消除小字号下 Android hinting 取整导致的中文列右漂问题。\n- 大图查看器在官方 `Modifier.transformable` 上增加多指初始阶段保护，防止错峰双指捏合被误判为上下滑动关闭或翻页。\n- 完善 SVG 兼容改写的边界处理与多线程解码安全：支持行内 `style` 中的 XML 实体分号与 `!important`、排除自闭合 `<text/>`、细化 `textLength` 字号/空白折叠/字体族测宽并改用 `ThreadLocal<Paint>`。"
+    },
+    {
       "versionName": "1.2.30",
       "tag": "v1.2.30",
       "publishedOn": "2026-12-11",

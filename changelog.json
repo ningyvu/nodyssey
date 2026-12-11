@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.32",
+      "tag": "v1.2.32",
+      "publishedOn": "2026-12-11",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.32",
+      "notes": "### 修复\n\n- 修复测评报告原文与 ANSI 终端块在中/英文行首混排时的列偏移：补偿 Android Minikin 在第 0 列裁掉的半个 `letterSpacing` 宽度，并通过实测 probe 校准 `letterSpacing` 像素步进、显式固定等宽样式 `letterSpacing = 0.sp`，消除行首中英文切换及长表格累积错位。"
+    },
+    {
       "versionName": "1.2.31",
       "tag": "v1.2.31",
       "publishedOn": "2026-12-11",

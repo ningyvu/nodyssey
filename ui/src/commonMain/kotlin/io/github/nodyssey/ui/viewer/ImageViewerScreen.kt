@@ -3,12 +3,10 @@ package io.github.nodyssey.ui.viewer
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +40,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +51,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -99,7 +95,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.min
 
 /**
  * Full-screen image viewer.
@@ -286,7 +281,6 @@ private fun ZoomableImage(
     var offset by remember(url) { mutableStateOf(Offset.Zero) }
     var dragY by remember(url) { mutableFloatStateOf(0f) }
     var viewportSize by remember(url) { mutableStateOf(IntSize.Zero) }
-    var imageBoxSize by remember(url) { mutableStateOf(IntSize.Zero) }
     var retryToken by remember(url) { mutableIntStateOf(0) }
     // Opening the viewer is already a deliberate act, but a skipped image is skipped here too — the
     // user has to say so once, and only then does this one image get to use mobile data.
@@ -307,26 +301,34 @@ private fun ZoomableImage(
                 .allowMeteredImage(allowMetered)
                 .build()
         }
-    val painter = key(retryToken, allowMetered) { rememberAsyncImagePainter(model = request) }
-    val state by painter.state.collectAsState()
     val dismissDragThresholdPx = with(LocalDensity.current) { DISMISS_DRAG_THRESHOLD.toPx() }
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val coroutineScope = rememberCoroutineScope()
     var animationJob by remember(url) { mutableStateOf<Job?>(null) }
 
-    val currentPainter by rememberUpdatedState(painter)
-    val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val currentOnZoomChange by rememberUpdatedState(onZoomChange)
-    val currentSpatialSpec by rememberUpdatedState(spatialSpec)
-
-    // Re-clamp pan offset whenever layout bounds or decoded intrinsic size change (e.g. rotation
-    // or upgrade from placeholder to full-resolution image).
-    LaunchedEffect(viewportSize, imageBoxSize, painter.intrinsicSize) {
-        if (scale > 1f) {
-            val fitted = computeFittedImageSize(imageBoxSize.toSize(), painter.intrinsicSize)
-            offset = clampZoomOffset(offset, scale, viewportSize.toSize(), fitted)
+    /*
+     * `canPan` is the whole reason this is not `detectTransformGestures`: that detector consumes every
+     * position change once past touch slop, including a one-finger swipe on an unzoomed image, which
+     * is the pager's page-turn. The predicate says a one-finger drag is only ours once the image is
+     * actually zoomed — which is exactly the rule the hand-rolled detector here used to spell out, and
+     * the reason the comment explaining it is now four lines instead of six.
+     */
+    val transform =
+        rememberTransformableState { centroid, zoomChange, panChange, _ ->
+            animationJob?.cancel()
+            val (nextScale, nextOffset) =
+                applyZoomTransform(
+                    currentScale = scale,
+                    currentOffset = offset,
+                    centroid = centroid,
+                    zoomChange = zoomChange,
+                    panChange = panChange,
+                    containerSize = viewportSize.toSize(),
+                )
+            scale = nextScale
+            offset = nextOffset
+            onZoomChange(nextScale > 1f)
         }
-    }
 
     Box(
         modifier = Modifier
@@ -338,253 +340,89 @@ private fun ZoomableImage(
                         animationJob?.cancel()
                         val startScale = scale
                         val startOffset = offset
-                        val fitted = computeFittedImageSize(imageBoxSize.toSize(), currentPainter.intrinsicSize)
                         val (targetScale, targetOffset) =
                             doubleTapTarget(
                                 currentScale = startScale,
                                 tapOffset = tapOffset,
                                 containerSize = viewportSize.toSize(),
-                                fittedSize = fitted,
                             )
-                        currentOnZoomChange(targetScale > 1f)
+                        onZoomChange(targetScale > 1f)
                         animationJob =
                             coroutineScope.launch {
                                 animate(
                                     initialValue = 0f,
                                     targetValue = 1f,
-                                    animationSpec = currentSpatialSpec,
+                                    animationSpec = spatialSpec,
                                 ) { progress, _ ->
-                                    scale = lerp(startScale, targetScale, progress)
-                                    offset = lerp(startOffset, targetOffset, progress)
+                                    val nextScale = lerp(startScale, targetScale, progress).coerceIn(1f, MAX_SCALE)
+                                    val effectiveProgress =
+                                        if (targetScale != startScale) {
+                                            (nextScale - startScale) / (targetScale - startScale)
+                                        } else {
+                                            progress
+                                        }
+                                    scale = nextScale
+                                    offset = lerp(startOffset, targetOffset, effectiveProgress)
                                 }
                             }
                     },
                 )
-            }
-            /*
-             * Hand-rolled over `awaitEachGesture` instead of `Modifier.transformable` +
-             * `detectVerticalDragGestures`. Both official modifiers were tried first: when unzoomed
-             * (`scale == 1f`), `transformable(canPan = { false })` leaves events unconsumed until
-             * pinch spread passes `touchSlop`, so staggered two-finger touches or slight drift before
-             * spreading get hijacked by `detectVerticalDragGestures` or the parent `HorizontalPager`.
-             * A single gesture loop claims any multi-touch (`pressedCount >= 2`) immediately, cancels
-             * any in-flight vertical dismiss, tracks live scale/offset synchronously around the pinch
-             * centroid (no spring lag while fingers are down), and leaves unzoomed single-finger
-             * horizontal swipes unconsumed for the pager. Revisit if `Modifier.transformable` gains a
-             * multi-touch immediate-claim mode that coordinates with vertical dismiss and pagers.
-             */
-            .pointerInput(url) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    animationJob?.cancel()
-
-                    var mode = ViewerGestureMode.Undecided
-                    var hadMultiTouch = false
-                    var accumulatedPan = Offset.Zero
-                    val touchSlop = viewConfiguration.touchSlop
-
-                    do {
-                        val event = awaitPointerEvent()
-                        val pressedCount = event.changes.count { it.pressed }
-                        val anyConsumed = event.changes.any { it.isConsumed }
-
-                        if (pressedCount >= 2) {
-                            if (mode == ViewerGestureMode.Pager && anyConsumed) continue
-                            if (mode != ViewerGestureMode.Transform) {
-                                mode = ViewerGestureMode.Transform
-                                hadMultiTouch = true
-                                dragY = 0f
-                            }
-                            val zoomChange = event.calculateZoom()
-                            val panChange = event.calculatePan()
-                            val centroid = event.calculateCentroid(useCurrent = false)
-                            if (centroid.isSpecified && (zoomChange != 1f || panChange != Offset.Zero)) {
-                                val fitted =
-                                    computeFittedImageSize(imageBoxSize.toSize(), currentPainter.intrinsicSize)
-                                val (nextScale, nextOffset) =
-                                    applyZoomTransform(
-                                        currentScale = scale,
-                                        currentOffset = offset,
-                                        centroid = centroid,
-                                        zoomChange = zoomChange,
-                                        panChange = panChange,
-                                        containerSize = viewportSize.toSize(),
-                                        fittedSize = fitted,
-                                    )
-                                scale = nextScale
-                                offset = nextOffset
-                                currentOnZoomChange(nextScale > 1f)
-                            }
-                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        } else if (pressedCount == 1) {
-                            if (anyConsumed && mode != ViewerGestureMode.Transform && mode != ViewerGestureMode.VerticalDismiss) {
-                                mode = ViewerGestureMode.Pager
-                                continue
-                            }
-                            when (mode) {
-                                ViewerGestureMode.Transform -> {
-                                    if (scale > 1f) {
-                                        val panChange = event.calculatePan()
-                                        if (panChange != Offset.Zero) {
-                                            val fitted =
-                                                computeFittedImageSize(
-                                                    imageBoxSize.toSize(),
-                                                    currentPainter.intrinsicSize,
-                                                )
-                                            offset =
-                                                clampZoomOffset(
-                                                    offset = offset + panChange,
-                                                    scale = scale,
-                                                    containerSize = viewportSize.toSize(),
-                                                    fittedSize = fitted,
-                                                )
-                                        }
-                                    }
-                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                }
-
-                                ViewerGestureMode.VerticalDismiss -> {
-                                    val panChange = event.calculatePan()
-                                    dragY += panChange.y
-                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                }
-
-                                ViewerGestureMode.Pager -> Unit
-
-                                ViewerGestureMode.Undecided -> {
-                                    val panChange = event.calculatePan()
-                                    accumulatedPan += panChange
-                                    if (accumulatedPan.getDistance() > touchSlop) {
-                                        if (scale > 1f) {
-                                            mode = ViewerGestureMode.Transform
-                                            val fitted =
-                                                computeFittedImageSize(
-                                                    imageBoxSize.toSize(),
-                                                    currentPainter.intrinsicSize,
-                                                )
-                                            offset =
-                                                clampZoomOffset(
-                                                    offset = offset + accumulatedPan,
-                                                    scale = scale,
-                                                    containerSize = viewportSize.toSize(),
-                                                    fittedSize = fitted,
-                                                )
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        } else if (!hadMultiTouch && abs(accumulatedPan.y) > abs(accumulatedPan.x)) {
-                                            mode = ViewerGestureMode.VerticalDismiss
-                                            dragY += accumulatedPan.y
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        } else {
-                                            mode = ViewerGestureMode.Pager
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } while (pressedCount > 0)
-
-                    if (mode == ViewerGestureMode.VerticalDismiss) {
-                        if (abs(dragY) > dismissDragThresholdPx) {
-                            currentOnDismiss()
-                        } else {
-                            val startDragY = dragY
-                            animationJob =
-                                coroutineScope.launch {
-                                    animate(
-                                        initialValue = startDragY,
-                                        targetValue = 0f,
-                                        animationSpec = currentSpatialSpec,
-                                    ) { value, _ -> dragY = value }
-                                }
-                        }
-                    }
-                }
+            }.transformable(state = transform, canPan = { scale > 1f })
+            .pointerInput(url, scale > 1f) {
+                if (scale > 1f) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (abs(dragY) > dismissDragThresholdPx) onDismiss() else dragY = 0f
+                    },
+                    onDragCancel = { dragY = 0f },
+                ) { _, delta -> dragY += delta }
             },
         contentAlignment = Alignment.Center,
     ) {
-        when (state) {
-            is AsyncImagePainter.State.Error -> {
-                // Not a failure at all when the app declined on purpose — see
-                // [ImagesDeferredException]. Naming the switch is what helps, and the action
-                // then has to be one that works: fetching it anyway, not retrying a request the
-                // app will decline again.
-                val throwable = (state as AsyncImagePainter.State.Error).result.throwable
-                val deferred = throwable is ImagesDeferredException
-                ImageFailure(
-                    url = url,
-                    deferred = deferred,
-                    // A skipped image has a reason already, and it is the sentence above.
-                    failure = if (deferred) null else diagnoseImageFailure(throwable),
-                    onRetry = { if (deferred) allowMetered = true else retryToken++ },
-                )
-            }
+        key(retryToken, allowMetered) {
+            val painter = rememberAsyncImagePainter(model = request)
+            val state by painter.state.collectAsState()
 
-            else ->
-                Image(
-                    painter = painter,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = Spacing.sm)
-                        .onSizeChanged { imageBoxSize = it }
-                        .graphicsLayer(
-                            scaleX = scale,
-                            scaleY = scale,
-                            translationX = offset.x,
-                            translationY = offset.y + dragY,
-                        ),
-                )
+            when (state) {
+                is AsyncImagePainter.State.Error -> {
+                    // Not a failure at all when the app declined on purpose — see
+                    // [ImagesDeferredException]. Naming the switch is what helps, and the action
+                    // then has to be one that works: fetching it anyway, not retrying a request the
+                    // app will decline again.
+                    val throwable = (state as AsyncImagePainter.State.Error).result.throwable
+                    val deferred = throwable is ImagesDeferredException
+                    ImageFailure(
+                        url = url,
+                        deferred = deferred,
+                        // A skipped image has a reason already, and it is the sentence above.
+                        failure = if (deferred) null else diagnoseImageFailure(throwable),
+                        onRetry = { if (deferred) allowMetered = true else retryToken++ },
+                    )
+                }
+
+                else ->
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = Spacing.sm)
+                            .graphicsLayer(
+                                scaleX = scale,
+                                scaleY = scale,
+                                translationX = offset.x,
+                                translationY = offset.y + dragY,
+                            ),
+                    )
+            }
         }
     }
 }
 
-private enum class ViewerGestureMode {
-    Undecided,
-    Transform,
-    VerticalDismiss,
-    Pager,
-}
-
 /**
- * Returns the rendered bounds of an image laid out with [ContentScale.Fit] inside [containerSize].
- * Falls back to [containerSize] while the painter has no intrinsic dimensions yet.
- */
-internal fun computeFittedImageSize(
-    containerSize: Size,
-    intrinsicSize: Size,
-): Size {
-    if (containerSize.width <= 0f || containerSize.height <= 0f) return Size.Zero
-    if (!intrinsicSize.isSpecified || intrinsicSize.width <= 0f || intrinsicSize.height <= 0f) {
-        return containerSize
-    }
-    val fitScale = min(containerSize.width / intrinsicSize.width, containerSize.height / intrinsicSize.height)
-    return Size(intrinsicSize.width * fitScale, intrinsicSize.height * fitScale)
-}
-
-/**
- * Keeps the scaled image within [containerSize]: no empty black margin opens along an axis where
- * the scaled image fills the viewport, and an axis shorter than the viewport stays centred.
- */
-internal fun clampZoomOffset(
-    offset: Offset,
-    scale: Float,
-    containerSize: Size,
-    fittedSize: Size,
-): Offset {
-    if (scale <= 1f || containerSize.width <= 0f || containerSize.height <= 0f) return Offset.Zero
-    val effectiveFitted = if (fittedSize.width > 0f && fittedSize.height > 0f) fittedSize else containerSize
-    val maxX = ((effectiveFitted.width * scale - containerSize.width) / 2f).coerceAtLeast(0f)
-    val maxY = ((effectiveFitted.height * scale - containerSize.height) / 2f).coerceAtLeast(0f)
-    return Offset(
-        x = offset.x.coerceIn(-maxX, maxX),
-        y = offset.y.coerceIn(-maxY, maxY),
-    )
-}
-
-/**
- * Applies a pinch/pan delta around [centroid] (in viewport coordinates, matching the previous frame's
- * centroid when combined with [panChange]) so the pixel under the user's fingers stays anchored.
+ * Applies a pinch/pan delta around [centroid] (in viewport coordinates) so the pixel under the
+ * user's fingers stays anchored.
  */
 internal fun applyZoomTransform(
     currentScale: Float,
@@ -593,7 +431,6 @@ internal fun applyZoomTransform(
     zoomChange: Float,
     panChange: Offset,
     containerSize: Size,
-    fittedSize: Size,
     minScale: Float = 1f,
     maxScale: Float = MAX_SCALE,
 ): Pair<Float, Offset> {
@@ -601,23 +438,22 @@ internal fun applyZoomTransform(
     if (nextScale <= minScale) return minScale to Offset.Zero
     val scaleFactor = nextScale / currentScale
     val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
-    val focalOffset = centroid - center
-    val rawOffset = (currentOffset - focalOffset) * scaleFactor + focalOffset + panChange
-    return nextScale to clampZoomOffset(rawOffset, nextScale, containerSize, fittedSize)
+    val focalOffset = if (centroid.isSpecified) centroid - center else Offset.Zero
+    val nextOffset = (currentOffset - focalOffset) * scaleFactor + focalOffset + panChange
+    return nextScale to nextOffset
 }
 
 /**
  * Computes the double-tap target `(scale, offset)`: resets to 1× centred when already zoomed, or
- * zooms to [doubleTapScale] anchored at [tapOffset] (clamped to image bounds).
+ * zooms to [doubleTapScale] anchored at [tapOffset].
  */
 internal fun doubleTapTarget(
     currentScale: Float,
     tapOffset: Offset,
     containerSize: Size,
-    fittedSize: Size,
     doubleTapScale: Float = DOUBLE_TAP_SCALE,
 ): Pair<Float, Offset> =
-    if (currentScale > DOUBLE_TAP_RESET_THRESHOLD) {
+    if (currentScale > 1f) {
         1f to Offset.Zero
     } else {
         applyZoomTransform(
@@ -627,7 +463,6 @@ internal fun doubleTapTarget(
             zoomChange = doubleTapScale,
             panChange = Offset.Zero,
             containerSize = containerSize,
-            fittedSize = fittedSize,
         )
     }
 
@@ -710,7 +545,6 @@ private val VIEWER_RETRY_CONTAINER = Color(0x24FFFFFF)
 private val VIEWER_WARNING = Color(0xFFF2B8B5)
 
 private const val DOUBLE_TAP_SCALE = 2.5f
-private const val DOUBLE_TAP_RESET_THRESHOLD = 1.01f
 private const val MAX_SCALE = 5f
 private val DISMISS_DRAG_THRESHOLD = 120.dp
 

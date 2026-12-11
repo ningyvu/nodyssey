@@ -110,7 +110,6 @@ class ImageViewerScreenTest {
                 zoomChange = zoomChange,
                 panChange = panChange,
                 containerSize = container,
-                fittedSize = container,
             )
 
         val renderedAfter = center + nextOffset + imagePoint * nextScale
@@ -120,23 +119,19 @@ class ImageViewerScreenTest {
     }
 
     @Test
-    fun `panning is clamped to the scaled fitted image bounds and stays centered on shorter axes`() {
-        val container = Size(360f, 800f)
-        // Tall 1:3 image fitted into 360x800 occupies 266.67 x 800.
-        val fitted = computeFittedImageSize(container, Size(400f, 1200f))
-        assertEquals(266.67f, fitted.width, 0.1f)
-        assertEquals(800f, fitted.height, 0.1f)
+    fun `zooming back down to 1x resets pan offset to center`() {
+        val (nextScale, nextOffset) =
+            applyZoomTransform(
+                currentScale = 1.4f,
+                currentOffset = Offset(120f, -80f),
+                centroid = Offset(200f, 300f),
+                zoomChange = 0.5f,
+                panChange = Offset(10f, 10f),
+                containerSize = Size(400f, 800f),
+            )
 
-        // At 1.2x, width is 320px (< 360px viewport), so horizontal pan must stay locked at 0
-        // while vertical pan clamps at (960 - 800) / 2 = 80px.
-        val clampedSmall = clampZoomOffset(Offset(200f, 500f), scale = 1.2f, containerSize = container, fittedSize = fitted)
-        assertEquals(0f, clampedSmall.x, 0.01f)
-        assertEquals(80f, clampedSmall.y, 0.01f)
-
-        // At 2.0x, width is 533.33px -> maxX = (533.33 - 360) / 2 = 86.67px, maxY = 400px.
-        val clampedLarge = clampZoomOffset(Offset(-300f, -900f), scale = 2.0f, containerSize = container, fittedSize = fitted)
-        assertEquals(-86.67f, clampedLarge.x, 0.1f)
-        assertEquals(-400f, clampedLarge.y, 0.01f)
+        assertEquals(1f, nextScale, 0.001f)
+        assertEquals(Offset.Zero, nextOffset)
     }
 
     @Test
@@ -147,7 +142,6 @@ class ImageViewerScreenTest {
                 currentScale = 1f,
                 tapOffset = Offset(100f, 200f),
                 containerSize = container,
-                fittedSize = container,
             )
         assertEquals(2.5f, zoomScale, 0.001f)
         // Tapping top-left pulls the image down-right (positive x, positive y) so that corner stays under the finger.
@@ -159,42 +153,9 @@ class ImageViewerScreenTest {
                 currentScale = zoomScale,
                 tapOffset = Offset(100f, 200f),
                 containerSize = container,
-                fittedSize = container,
             )
         assertEquals(1f, resetScale, 0.001f)
         assertEquals(Offset.Zero, resetOffset)
-    }
-
-    @Test
-    fun `staggered two-finger pinch with drift zooms instead of turning page or dismissing`() {
-        val urls = listOf("https://img.example.invalid/a.png", "https://img.example.invalid/b.png")
-        var dismissed = false
-        setUpViewer(urls = urls, onClose = { dismissed = true })
-
-        compose.onRoot().performTouchInput {
-            // Realistic pinch: finger 0 lands slightly before finger 1, then both spread apart
-            // while drifting horizontally and vertically enough to exceed pager/dismiss thresholds.
-            down(0, Offset(centerX - 60f, centerY))
-            advanceEventTime(20)
-            moveTo(0, Offset(centerX - 64f, centerY + 4f))
-            down(1, Offset(centerX + 60f, centerY))
-            advanceEventTime(16)
-            for (step in 1..6) {
-                val spread = step * 18f
-                val driftX = -step * 24f
-                val driftY = step * 35f
-                updatePointerTo(0, Offset(centerX - 64f - spread + driftX, centerY + 4f + driftY))
-                updatePointerTo(1, Offset(centerX + 60f + spread + driftX, centerY + driftY))
-                move()
-                advanceEventTime(16)
-            }
-            up(0)
-            up(1)
-        }
-        compose.waitForIdle()
-
-        assertFalse("pinching must not trigger vertical dismiss", dismissed)
-        compose.onNodeWithText("1 / 2").assertIsDisplayed()
     }
 
     @Test

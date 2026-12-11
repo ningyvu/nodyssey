@@ -62,7 +62,7 @@ fun rememberTerminalText(
     spans: List<AnsiSpan>,
     style: TextStyle = TextStyle(fontFamily = FontFamily.Monospace),
 ): AnnotatedString {
-    val adjustments = rememberTerminalCellAdjustments(style.fontFamily ?: FontFamily.Monospace)
+    val adjustments = rememberTerminalCellAdjustments(style)
     return remember(text, spans, adjustments) {
         buildTerminalAnnotatedString(text, spans, adjustments)
     }
@@ -78,17 +78,19 @@ internal data class TerminalCellAdjustments(
 }
 
 @Composable
-private fun rememberTerminalCellAdjustments(fontFamily: FontFamily): TerminalCellAdjustments {
+private fun rememberTerminalCellAdjustments(style: TextStyle): TerminalCellAdjustments {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(fontFamily, textMeasurer, density) {
+    val fontFamily = style.fontFamily ?: FontFamily.Monospace
+    val measureSize = if (style.fontSize.isSp) style.fontSize else DEFAULT_MEASURE_SIZE_SP.sp
+    return remember(fontFamily, measureSize, textMeasurer, density) {
         val refStyle =
             TextStyle(
                 fontFamily = fontFamily,
-                fontSize = METRIC_REF_SIZE_SP.sp,
+                fontSize = measureSize,
                 letterSpacing = 0.sp,
             )
-        val emPx = with(density) { METRIC_REF_SIZE_SP.sp.toPx() }.coerceAtLeast(1f)
+        val emPx = with(density) { measureSize.toPx() }.coerceAtLeast(1f)
         val cellEm = measureAdvanceEm(textMeasurer, ZERO_SAMPLE, refStyle, emPx)
         if (cellEm <= 0f) {
             TerminalCellAdjustments(wideStyle = null, brailleStyle = null, boxDrawingStyle = null)
@@ -193,7 +195,7 @@ private fun AnnotatedString.Builder.appendCellAdjustmentSpans(
     }
 }
 
-private const val METRIC_REF_SIZE_SP = 100f
+private const val DEFAULT_MEASURE_SIZE_SP = 12f
 private const val CELL_ADJUST_EPSILON_EM = 0.01f
 private const val ZERO_SAMPLE = "0000000000"
 private const val WIDE_SAMPLE = "\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D\u4E2D"

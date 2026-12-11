@@ -81,7 +81,6 @@ fun ReportSourceDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         var zoom by remember(source) { mutableFloatStateOf(1f) }
-        val coloured = rememberTerminalText(source, spans, style = ReportTerminalStyle)
         val copy = rememberClipboardCopy()
         val confirmation = stringResource(Res.string.post_code_copied)
 
@@ -130,9 +129,10 @@ fun ReportSourceDialog(
                     }
 
                     BoxWithFit(columns = columns, zoom = zoom, onZoom = { zoom = it }) { fontScale ->
+                        val scaledStyle = ReportTerminalStyle.scaledBy(fontScale)
                         Text(
-                            text = coloured,
-                            style = ReportTerminalStyle.scaledBy(fontScale),
+                            text = rememberTerminalText(source, spans, style = scaledStyle),
+                            style = scaledStyle,
                             color = TerminalInk,
                             softWrap = false,
                         )
@@ -168,7 +168,6 @@ fun ReportSourceBlock(
     modifier: Modifier = Modifier,
 ) {
     var zoom by rememberSaveable(source) { mutableFloatStateOf(1f) }
-    val coloured = rememberTerminalText(source, spans, style = ReportTerminalStyle)
     val transform = rememberTransformableState { _, zoomChange, _, _ ->
         zoom = (zoom * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
     }
@@ -218,9 +217,10 @@ fun ReportSourceBlock(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.md, vertical = Spacing.xs),
             ) {
+                val scaledStyle = ReportTerminalStyle.scaledBy(fitted * zoom)
                 Text(
-                    text = coloured,
-                    style = ReportTerminalStyle.scaledBy(fitted * zoom),
+                    text = rememberTerminalText(source, spans, style = scaledStyle),
+                    style = scaledStyle,
                     color = TerminalInk,
                     softWrap = false,
                 )

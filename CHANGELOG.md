@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+## 1.2.32 - 2026-12-11
+
+### 修复
+
+- 修复测评报告原文与 ANSI 终端块在中/英文行首混排时的列偏移：补偿 Android Minikin 在第 0 列裁掉的半个 `letterSpacing` 宽度，并通过实测 probe 校准 `letterSpacing` 像素步进、显式固定等宽样式 `letterSpacing = 0.sp`，消除行首中英文切换及长表格累积错位。
+
 ## 1.2.31 - 2026-12-11
 
 ### 修复

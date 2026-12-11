@@ -3,6 +3,7 @@ package io.github.nodyssey.ui.viewer
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -125,6 +127,7 @@ fun ImageViewerScreen(
     val shareText = rememberShareText()
     val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(0, urls.lastIndex)) { urls.size }
     var zoomed by remember { mutableStateOf(false) }
+    var multiTouch by remember { mutableStateOf(false) }
 
     val notice =
         when (saveOutcome) {
@@ -142,13 +145,14 @@ fun ImageViewerScreen(
     ) {
         HorizontalPager(
             state = pagerState,
-            userScrollEnabled = !zoomed,
+            userScrollEnabled = !zoomed && !multiTouch,
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             ZoomableImage(
                 url = urls[page],
                 onDismiss = onClose,
                 onZoomChange = { isZoomed -> if (page == pagerState.currentPage) zoomed = isZoomed },
+                onMultiTouchChange = { active -> if (page == pagerState.currentPage) multiTouch = active },
             )
         }
 
@@ -276,10 +280,12 @@ private fun ZoomableImage(
     url: String,
     onDismiss: () -> Unit,
     onZoomChange: (Boolean) -> Unit,
+    onMultiTouchChange: (Boolean) -> Unit,
 ) {
     var scale by remember(url) { mutableFloatStateOf(1f) }
     var offset by remember(url) { mutableStateOf(Offset.Zero) }
     var dragY by remember(url) { mutableFloatStateOf(0f) }
+    var multiTouch by remember(url) { mutableStateOf(false) }
     var viewportSize by remember(url) { mutableStateOf(IntSize.Zero) }
     var retryToken by remember(url) { mutableIntStateOf(0) }
     // Opening the viewer is already a deliberate act, but a skipped image is skipped here too — the
@@ -334,6 +340,26 @@ private fun ZoomableImage(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { viewportSize = it }
+            // Observe multi-touch on the initial pass so `detectVerticalDragGestures` and the
+            // parent `HorizontalPager` yield immediately when a second finger lands, preventing a
+            // staggered pinch from being hijacked as a vertical dismiss or page swipe.
+            .pointerInput(url) {
+                awaitEachGesture {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressed = event.changes.count { it.pressed }
+                        if (pressed >= 2 && !multiTouch) {
+                            multiTouch = true
+                            dragY = 0f
+                            onMultiTouchChange(true)
+                        }
+                    } while (pressed > 0)
+                    if (multiTouch) {
+                        multiTouch = false
+                        onMultiTouchChange(false)
+                    }
+                }
+            }
             .pointerInput(url) {
                 detectTapGestures(
                     onDoubleTap = { tapOffset ->
@@ -367,15 +393,17 @@ private fun ZoomableImage(
                             }
                     },
                 )
-            }.transformable(state = transform, canPan = { scale > 1f })
-            .pointerInput(url, scale > 1f) {
-                if (scale > 1f) return@pointerInput
+            }.transformable(state = transform, canPan = { scale > 1f || multiTouch })
+            .pointerInput(url, scale > 1f || multiTouch) {
+                if (scale > 1f || multiTouch) return@pointerInput
                 detectVerticalDragGestures(
                     onDragEnd = {
                         if (abs(dragY) > dismissDragThresholdPx) onDismiss() else dragY = 0f
                     },
                     onDragCancel = { dragY = 0f },
-                ) { _, delta -> dragY += delta }
+                ) { _, delta ->
+                    if (!multiTouch) dragY += delta
+                }
             },
         contentAlignment = Alignment.Center,
     ) {

@@ -159,6 +159,36 @@ class ImageViewerScreenTest {
     }
 
     @Test
+    fun `staggered two-finger pinch with drift zooms instead of turning page or dismissing`() {
+        val urls = listOf("https://img.example.invalid/a.png", "https://img.example.invalid/b.png")
+        var dismissed = false
+        setUpViewer(urls = urls, onClose = { dismissed = true })
+
+        compose.onRoot().performTouchInput {
+            down(0, Offset(centerX - 60f, centerY))
+            advanceEventTime(20)
+            moveTo(0, Offset(centerX - 64f, centerY + 4f))
+            down(1, Offset(centerX + 60f, centerY))
+            advanceEventTime(16)
+            for (step in 1..6) {
+                val spread = step * 18f
+                val driftX = -step * 24f
+                val driftY = step * 35f
+                updatePointerTo(0, Offset(centerX - 64f - spread + driftX, centerY + 4f + driftY))
+                updatePointerTo(1, Offset(centerX + 60f + spread + driftX, centerY + driftY))
+                move()
+                advanceEventTime(16)
+            }
+            up(0)
+            up(1)
+        }
+        compose.waitForIdle()
+
+        assertFalse("pinching must not trigger vertical dismiss", dismissed)
+        compose.onNodeWithText("1 / 2").assertIsDisplayed()
+    }
+
+    @Test
     fun `single-finger horizontal swipe on unzoomed viewer turns to next page`() {
         val urls = listOf("https://img.example.invalid/a.png", "https://img.example.invalid/b.png")
         setUpViewer(urls = urls, onClose = {})

@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.32",
-  "tag": "v1.2.32",
-  "publishedOn": "2026-12-11",
-  "notes": "### 修复\n\n- 修复测评报告原文与 ANSI 终端块在中/英文行首混排时的列偏移：补偿 Android Minikin 在第 0 列裁掉的半个 `letterSpacing` 宽度，并通过实测 probe 校准 `letterSpacing` 像素步进、显式固定等宽样式 `letterSpacing = 0.sp`，消除行首中英文切换及长表格累积错位。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.31...v1.2.32",
+  "versionName": "1.2.33",
+  "tag": "v1.2.33",
+  "publishedOn": "2026-12-12",
+  "notes": "### 修复\n\n- 修复测评报告原文与 ANSI 终端块在大部分缩放比例下带底色文字（如 ` 解锁 `、` 受约束 `、` 原生 `）内部出现 1px 竖向细框线的问题：改由 `TerminalText` 合并相邻同色背景区段并在底层按整数像素边界一次性绘制完整矩形。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.32...v1.2.33",
   "apk": {
-    "name": "nodyssey-1.2.32.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.32/nodyssey-1.2.32.apk",
+    "name": "nodyssey-1.2.33.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.33/nodyssey-1.2.33.apk",
     "sizeBytes": 6286267,
-    "sha256": "cfab6ecce33427f30d082e60faf1110597130e254e41e3455f9fe67be9969056"
+    "sha256": "678186a837cbf57d49f8673ccb9e2574af693ee7ed7cf8835af9bced8f0ecfe3"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.32"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.33"
 }

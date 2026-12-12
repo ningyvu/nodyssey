@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.33",
+      "tag": "v1.2.33",
+      "publishedOn": "2026-12-12",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.33",
+      "notes": "### 修复\n\n- 修复测评报告原文与 ANSI 终端块在大部分缩放比例下带底色文字（如 ` 解锁 `、` 受约束 `、` 原生 `）内部出现 1px 竖向细框线的问题：改由 `TerminalText` 合并相邻同色背景区段并在底层按整数像素边界一次性绘制完整矩形。"
+    },
+    {
       "versionName": "1.2.32",
       "tag": "v1.2.32",
       "publishedOn": "2026-12-11",

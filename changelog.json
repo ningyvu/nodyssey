@@ -2,92 +2,12 @@
   "schema": 1,
   "versions": [
     {
-      "versionName": "1.2.33",
-      "tag": "v1.2.33",
-      "publishedOn": "2026-12-12",
+      "versionName": "1.2.34",
+      "tag": "v1.2.34",
+      "publishedOn": "2026-12-13",
       "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.33",
-      "notes": "### 修复\n\n- 修复测评报告原文与 ANSI 终端块在大部分缩放比例下带底色文字（如 ` 解锁 `、` 受约束 `、` 原生 `）内部出现 1px 竖向细框线的问题：改由 `TerminalText` 合并相邻同色背景区段并在底层按整数像素边界一次性绘制完整矩形。"
-    },
-    {
-      "versionName": "1.2.32",
-      "tag": "v1.2.32",
-      "publishedOn": "2026-12-11",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.32",
-      "notes": "### 修复\n\n- 修复测评报告原文与 ANSI 终端块在中/英文行首混排时的列偏移：补偿 Android Minikin 在第 0 列裁掉的半个 `letterSpacing` 宽度，并通过实测 probe 校准 `letterSpacing` 像素步进、显式固定等宽样式 `letterSpacing = 0.sp`，消除行首中英文切换及长表格累积错位。"
-    },
-    {
-      "versionName": "1.2.31",
-      "tag": "v1.2.31",
-      "publishedOn": "2026-12-11",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.31",
-      "notes": "### 修复\n\n- 测评报告原文与 ANSI 终端块改按实际渲染字号测算样本步进差，消除小字号下 Android hinting 取整导致的中文列右漂问题。\n- 大图查看器在官方 `Modifier.transformable` 上增加多指初始阶段保护，防止错峰双指捏合被误判为上下滑动关闭或翻页。\n- 完善 SVG 兼容改写的边界处理与多线程解码安全：支持行内 `style` 中的 XML 实体分号与 `!important`、排除自闭合 `<text/>`、细化 `textLength` 字号/空白折叠/字体族测宽并改用 `ThreadLocal<Paint>`。"
-    },
-    {
-      "versionName": "1.2.30",
-      "tag": "v1.2.30",
-      "publishedOn": "2026-12-11",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.30",
-      "notes": "### 优化\n\n- 大图查看器回归官方 `Modifier.transformable` + `detectVerticalDragGestures` 组合，保留无限画框平移体验，去除实时捏合时的弹簧滞后并直接利用 `centroid` 与双击坐标做焦点缩放（带弹簧过冲保护）。\n- 测评报告原文（行内与全屏）及 ANSI 终端代码块回归官方 `Text(AnnotatedString)`，通过 `TextMeasurer` 按字体一次性测算并用比例无关的 `em` 字距与 `scaleX` 校准中文/全角字符、盲文与制表符列宽，保留原生划词选中并避免缩放时逐帧重测。"
-    },
-    {
-      "versionName": "1.2.29",
-      "tag": "v1.2.29",
-      "publishedOn": "2026-12-10",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.29",
-      "notes": "### 修复\n\n- 修复 AndroidSVG 1.4 静默吞掉 `<text>` / `<tspan>` 中 XML 实体与数字字符引用（如 `Disney&#43;` 中的 `+`、`bash &lt;(curl ...)` 中的 `<`）导致的字符缺失和后续列向左错位问题，并对齐无提示线性字体测量标志与 `textLength` 容差。\n- 修复在帖子内下拉刷新查看最新回复后，返回列表刷新仍误提示有未读回帖的问题。"
-    },
-    {
-      "versionName": "1.2.28",
-      "tag": "v1.2.28",
-      "publishedOn": "2026-12-09",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.28",
-      "notes": "### 修复\n\n- 测评报告原文（行内与全屏）及带 ANSI 色彩的终端代码块改用 `TerminalGridText` 按真实字符单元格网格（ASCII 1 格、中文/全角 2 格）绘制，修复中英文混排表格与徽章列不对齐问题。"
-    },
-    {
-      "versionName": "1.2.27",
-      "tag": "v1.2.27",
-      "publishedOn": "2026-12-09",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.27",
-      "notes": "### 修复\n\n- 重写大图页手势调度：双指触控立即接管避免被翻页或下拉关闭误抢；移除实时缩放的弹簧滞后，按双指焦点与点击位置锚定缩放，并按图片实际渲染边界裁剪平移范围，解决缩放不跟手与漂移问题。"
-    },
-    {
-      "versionName": "1.2.26",
-      "tag": "v1.2.26",
-      "publishedOn": "2026-12-09",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.26",
-      "notes": "### 修复\n\n- 点开大图时直接复用正文已解码的内存缓存作为首帧占位并优先直读磁盘缓存（仅在点击「重试」时回源校验），同时避免内存缓存命中时挂起等待 DataStore，修复点开大图重新加载与首帧闪黑问题。"
-    },
-    {
-      "versionName": "1.2.25",
-      "tag": "v1.2.25",
-      "publishedOn": "2026-12-09",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.25",
-      "notes": "### 修复\n\n- 展开 CSS `font:` 简写并剥离 `@font-face`，绕过 AndroidSVG 1.4 丢弃 `font:` 简写的 Bug；并按 `textLength` 对等宽文本做水平锚点缩放，修复 NodeQuality 测评报告列对齐与字号偏移问题（Android）。\n\n### 调整\n\n- 应用内检查更新、更新日志与关于页项目链接切换至 `ningyvu/nodyssey`。"
-    },
-    {
-      "versionName": "1.2.24",
-      "tag": "v1.2.24",
-      "publishedOn": "2026-12-09",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.24",
-      "notes": "### 修复\n\n- 修复含中文字体名的等宽 SVG 字体栈被提前劫持为比例字体导致的列错位问题（Android）。\n- 兼容 CSS `white-space: pre` 自动补齐 `xml:space=\"preserve\"`，并支持行内 `dominant-baseline=\"middle|central\"` 属性，修复终端测评报告空格折叠与对齐偏移（Android）。"
-    },
-    {
-      "versionName": "1.2.23",
-      "tag": "v1.2.23",
-      "publishedOn": "2026-12-09",
-      "preRelease": false,
-      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.23",
-      "notes": "### 修复\n\n- SVG 矢量图改为保留矢量绘制而非按固定尺寸预光栅化，点开放大保持清晰（Android）。\n- SVG 文本补齐系统字体解析与 `system-ui` 回退，不再把现代字体栈或无 `font-family` 的加粗文字错误显示为衬线体（Android）。"
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.34",
+      "notes": "### 同步上游（1.2.23）\n\n- 新增可开关的共享元素转场与预测性返回。\n- 优化列表与帖子详情页 Compose 滚动及渲染性能。\n- 优化冷启动耗时、图片网络热路径、Room 评论读取及 HTML/Markdown/报告/SVG 解析性能。\n- 修复帖子详情页热评标签解析与展示异常。\n- 修复超长卡片阴影触发位图过大崩溃问题（#150）。\n- 升级 AGP 至 9.5.3 并更新 Gradle Wrapper 至 9.8.2。\n\n### 保留修复\n\n- 保留测评报告原文与 ANSI 终端块行首中英文对齐校准及色块无缝绘制修复（已提交上游 PR #156）。"
     },
     {
       "versionName": "1.2.22",

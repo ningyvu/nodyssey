@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.35",
+      "tag": "v1.2.35",
+      "publishedOn": "2026-12-14",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.35",
+      "notes": "### 修复\n\n- 修复帖子中的无序/有序列表项等未包裹 `<p>` 的裸行内文本在 `RichContentParser.flushLoose()` 时被缓冲区清空、只渲染圆点或序号而正文空白的问题（已提交上游 PR #158）。"
+    },
+    {
       "versionName": "1.2.34",
       "tag": "v1.2.34",
       "publishedOn": "2026-12-13",

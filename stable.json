@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "stable",
-  "versionName": "1.2.35",
-  "tag": "v1.2.35",
-  "publishedOn": "2026-12-14",
-  "notes": "### 修复\n\n- 修复帖子中的无序/有序列表项等未包裹 `<p>` 的裸行内文本在 `RichContentParser.flushLoose()` 时被缓冲区清空、只渲染圆点或序号而正文空白的问题（已提交上游 PR #158）。\n\n**Full Changelog**: https://github.com/ningyvu/nodyssey/compare/v1.2.34...v1.2.35",
+  "versionName": "1.2.36",
+  "tag": "v1.2.36",
+  "publishedOn": "2026-12-15",
+  "notes": "### 修复\n\n- 修复帖子正文、引用标签与表格内的链接无法长按选择文本的问题：长按链接与普通正文一致可正常选词、拖选与复制，短按照常打开链接，已有选区时点链接仅取消选区而不误跳转。\n- 同步上游 `1.2.23.1`：采用更轻量的终端背景色块均摊字距方案（`bd2c64e9`）消除缩放竖缝，保留 Compose 原生背景绘制。",
   "apk": {
-    "name": "nodyssey-1.2.35.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.35/nodyssey-1.2.35.apk",
+    "name": "nodyssey-1.2.36.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.36/nodyssey-1.2.36.apk",
     "sizeBytes": 6253523,
-    "sha256": "afc17215ea67e2f92cf601af22897915b762b7ad7157c19c0a840d9fdab5fa54"
+    "sha256": "dd3131e7902f499ef87b1bb669fe862b7f5937a6c1dc5ca8c353612c05ba72d5"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.35"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.36"
 }

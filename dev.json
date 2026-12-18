@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.36",
-  "tag": "v1.2.36",
-  "publishedOn": "2026-12-15",
-  "notes": "### 修复\n\n- 修复帖子正文、引用标签与表格内的链接无法长按选择文本的问题：长按链接与普通正文一致可正常选词、拖选与复制，短按照常打开链接，已有选区时点链接仅取消选区而不误跳转。\n- 同步上游 `1.2.23.1`：采用更轻量的终端背景色块均摊字距方案（`bd2c64e9`）消除缩放竖缝，保留 Compose 原生背景绘制。",
+  "versionName": "1.2.37",
+  "tag": "v1.2.37",
+  "publishedOn": "2026-12-18",
+  "notes": "### 新增（同步上游 1.2.24-dev.1）\n\n- 主题支持 Plaza 经典和夜航两套外观，并可单独搭配配色、字体与圆角、首页帖子布局和设置分组。应用整套主题也可保留自选配色。\n\n### 改进\n\n- 同步上游多项性能优化。\n\n### 修复\n\n- 改用上游官方实现修复在正文和表格中长按链接时无法选词、松手后误打开链接的问题（`0a940cd4`）。\n- 修复部分 403 错误、登录失效和 Cloudflare 验证被误判的问题。\n- 修复切换会话和加载分页时可能读到旧缓存的问题。",
   "apk": {
-    "name": "nodyssey-1.2.36.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.36/nodyssey-1.2.36.apk",
-    "sizeBytes": 6253523,
-    "sha256": "dd3131e7902f499ef87b1bb669fe862b7f5937a6c1dc5ca8c353612c05ba72d5"
+    "name": "nodyssey-1.2.37.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.37/nodyssey-1.2.37.apk",
+    "sizeBytes": 6271423,
+    "sha256": "b9709f3438abfc2bf6283047837c4fefb0e87b6e06ae5b78c9965d9cdd90e203"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.36"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.37"
 }

@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.38",
+      "tag": "v1.2.38",
+      "publishedOn": "2026-12-20",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.38",
+      "notes": "### 修复\n\n- 修复在搜索结果页下滑收起顶部栏后点开帖子再返回时，顶部栏重新展开并将刚点击的帖子整体往下推的问题。"
+    },
+    {
       "versionName": "1.2.37",
       "tag": "v1.2.37",
       "publishedOn": "2026-12-18",

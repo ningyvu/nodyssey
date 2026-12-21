@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.38",
-  "tag": "v1.2.38",
-  "publishedOn": "2026-12-20",
-  "notes": "### 修复\n\n- 修复在搜索结果页下滑收起顶部栏后点开帖子再返回时，顶部栏重新展开并将刚点击的帖子整体往下推的问题。",
+  "versionName": "1.2.39",
+  "tag": "v1.2.39",
+  "publishedOn": "2026-12-21",
+  "notes": "### 修复\n\n- 修复短多行段落中行尾出现中英文/数字交界（如 `有v4的`）时，因盘古之白字距与 Android `StaticLayout` 宽度测量偏差导致最后一个字异常孤立换行的问题。",
   "apk": {
-    "name": "nodyssey-1.2.38.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.38/nodyssey-1.2.38.apk",
-    "sizeBytes": 6271427,
-    "sha256": "2b821a9b343b33daab40bb3639d536a2ada173208c5c5e2148d04877243fda93"
+    "name": "nodyssey-1.2.39.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.39/nodyssey-1.2.39.apk",
+    "sizeBytes": 6271423,
+    "sha256": "d4c1077f3dfb09419d411873020af8214a56667bbdacee3b4aa662aebc616c53"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.38"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.39"
 }

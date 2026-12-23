@@ -72,6 +72,8 @@ import io.github.nodyssey.ui.resources.settings_clear_cache
 import io.github.nodyssey.ui.resources.settings_clear_cache_size
 import io.github.nodyssey.ui.resources.settings_clipboard_post
 import io.github.nodyssey.ui.resources.settings_clipboard_post_hint
+import io.github.nodyssey.ui.resources.settings_confirm_external_links
+import io.github.nodyssey.ui.resources.settings_confirm_external_links_hint
 import io.github.nodyssey.ui.resources.settings_content
 import io.github.nodyssey.ui.resources.settings_doh_entry
 import io.github.nodyssey.ui.resources.settings_doh_summary_chain
@@ -185,6 +187,7 @@ fun SettingsRoute(
         onReportFormatChange = viewModel::setReportFormat,
         onHomePageBarChange = viewModel::setHomePageBar,
         onClipboardPostPromptChange = viewModel::setClipboardPostPrompt.takeIf { clipboardPostPromptSupported },
+        onConfirmExternalLinksChange = viewModel::setConfirmExternalLinks,
         onUpdateCheckOnLaunchChange = viewModel::setUpdateCheckOnLaunch,
         onUpdateDevChannelChange = viewModel::setUpdateDevChannel,
         onClearCache = viewModel::clearCache,
@@ -239,6 +242,7 @@ fun SettingsScreen(
     /** Null hides 识别剪贴板中的帖子: a platform where reading the clipboard costs a prompt each time. */
     onClipboardPostPromptChange: ((Boolean) -> Unit)? = null,
     sliderResetKey: Int = 0,
+    onConfirmExternalLinksChange: (Boolean) -> Unit = {},
 ) {
     var bodyFontSize by remember(state.settings.fontScale, sliderResetKey) {
         mutableFloatStateOf(fontScaleToBodySize(state.settings.fontScale))
@@ -474,6 +478,14 @@ fun SettingsScreen(
                         trailing = { GroupedListItemSwitch(checked = state.settings.clipboardPostPrompt) },
                     )
                 }
+                GroupedRow(
+                    icon = PlazaIcons.OpenInNew,
+                    title = stringResource(Res.string.settings_confirm_external_links),
+                    subtitle = stringResource(Res.string.settings_confirm_external_links_hint),
+                    checked = state.settings.confirmExternalLinks,
+                    onCheckedChange = onConfirmExternalLinksChange,
+                    trailing = { GroupedListItemSwitch(checked = state.settings.confirmExternalLinks) },
+                )
                 GroupedRow(
                     icon = PlazaIcons.VisibilityOff,
                     title = stringResource(Res.string.keywords_block_title),

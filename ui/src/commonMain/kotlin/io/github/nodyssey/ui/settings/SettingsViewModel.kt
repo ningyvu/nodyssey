@@ -184,6 +184,10 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setClipboardPostPrompt(value) }
     }
 
+    fun setConfirmExternalLinks(value: Boolean) {
+        viewModelScope.launch { settings.setConfirmExternalLinks(value) }
+    }
+
     fun setUpdateCheckOnLaunch(value: Boolean) {
         viewModelScope.launch { settings.setUpdateCheckOnLaunch(value) }
     }

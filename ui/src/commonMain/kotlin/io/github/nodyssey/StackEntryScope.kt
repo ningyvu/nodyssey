@@ -28,6 +28,7 @@ internal class NavigationDependencies(
     val rssLabel: String,
     val uriHandler: UriHandler,
     val openExternalUrl: (String) -> Unit,
+    val openContentExternalUrl: (String) -> Unit = openExternalUrl,
     val notificationsViewModel: NotificationsViewModel,
     val homeFeedStates: HomeFeedStates,
     val homeReselectRequests: () -> Int,
@@ -92,6 +93,8 @@ internal class StackEntryScope(
     val onTabBarHiddenByScroll: (Boolean) -> Unit,
     /** A browser link — Custom Tab or the system browser, per the user's setting. */
     val openExternalUrl: (String) -> Unit,
+    /** An external link originating from user content; shows confirmation when enabled. */
+    val openContentExternalUrl: (String) -> Unit,
     /** A web page routed by host: nodeseek.com stays in the app's web view. */
     val openWebUrl: (String) -> Unit,
     /** A user's space, with `isSelf` decided against the signed-in uid. */

@@ -578,6 +578,9 @@ object NodeSeekSite {
             parsed.host != null && (parsed.scheme == "https" || parsed.scheme == "http")
         } == true
 
+    /** Host of an external web URL for display in link confirmation prompts, or null otherwise. */
+    fun externalUrlHost(url: String): String? = parseWebUrl(url)?.host
+
     /**
      * `mailto:` — the one non-web scheme a post can legitimately produce.
      *

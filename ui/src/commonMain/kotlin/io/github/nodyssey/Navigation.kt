@@ -65,6 +65,7 @@ import io.github.nodyssey.data.NotificationTab
 import io.github.nodyssey.data.settings.UserSettings
 import io.github.nodyssey.di.AppContainer
 import io.github.nodyssey.ui.assets.PendingAttendance
+import io.github.nodyssey.ui.common.ExternalLinkConfirmDialog
 import io.github.nodyssey.ui.common.LocalOpenNetworkCheck
 import io.github.nodyssey.ui.common.LocalThreadTransition
 import io.github.nodyssey.ui.common.appName
@@ -136,6 +137,19 @@ fun MainNavigation(
         { url ->
             if (NodeSeekSite.isExternalWebUrl(url) || NodeSeekSite.isMailUrl(url)) {
                 runCatching { uriHandler.openUri(url) }
+            }
+        }
+    }
+    var pendingExternalLink by remember { mutableStateOf<String?>(null) }
+    val currentConfirmExternalLinks by rememberUpdatedState(settings.confirmExternalLinks)
+    val openContentExternalUrl: (String) -> Unit = remember(openExternalUrl) {
+        { url ->
+            if (NodeSeekSite.isExternalWebUrl(url) || NodeSeekSite.isMailUrl(url)) {
+                if (currentConfirmExternalLinks) {
+                    pendingExternalLink = url
+                } else {
+                    openExternalUrl(url)
+                }
             }
         }
     }
@@ -368,6 +382,7 @@ fun MainNavigation(
             rssLabel = rssLabel,
             uriHandler = uriHandler,
             openExternalUrl = openExternalUrl,
+            openContentExternalUrl = openContentExternalUrl,
             notificationsViewModel = notificationsViewModel,
             homeFeedStates = homeFeedStates,
             homeReselectRequests = { homeReselectRequests },
@@ -639,6 +654,16 @@ fun MainNavigation(
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
             )
+            pendingExternalLink?.let { url ->
+                ExternalLinkConfirmDialog(
+                    url = url,
+                    onOpen = {
+                        pendingExternalLink = null
+                        openExternalUrl(url)
+                    },
+                    onDismiss = { pendingExternalLink = null },
+                )
+            }
         }
     }
 }
@@ -730,7 +755,14 @@ internal fun destinationProvider(
             is NodeSeekSite.InternalRoute.MessageThread ->
                 backStack.openMessageThread(route.uid)
 
-            null -> openWebUrl(NodeSeekSite.unwrapJumpUrl(url))
+            null -> {
+                val target = NodeSeekSite.unwrapJumpUrl(url)
+                if (NodeSeekSite.isTrustedWebViewUrl(target)) {
+                    backStack.add(WebKey(target, dependencies.siteTitle, WebViewGoal.MANAGE))
+                } else {
+                    dependencies.openContentExternalUrl(target)
+                }
+            }
         }
     }
 
@@ -754,6 +786,7 @@ internal fun destinationProvider(
             isPredictiveBack = dependencies.isPredictiveBack,
             onTabBarHiddenByScroll = dependencies.onTabBarHiddenByScroll,
             openExternalUrl = dependencies.openExternalUrl,
+            openContentExternalUrl = dependencies.openContentExternalUrl,
             openWebUrl = openWebUrl,
             openSpace = openSpace,
             openContentUrl = openContentUrl,

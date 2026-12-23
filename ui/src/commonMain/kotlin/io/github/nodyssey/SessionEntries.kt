@@ -74,7 +74,9 @@ internal fun EntryProviderScope<NavKey>.sessionEntries(nav: StackEntryScope) = w
             goal = key.goal,
             session = container.sessionRepository,
             userAgent = container.userAgent,
-            onOpenExternal = openExternalUrl,
+            onOpenExternal = { url ->
+                if (NodeSeekSite.isTrustedWebViewUrl(url)) openExternalUrl(url) else openContentExternalUrl(url)
+            },
             onClose = { backStack.removeLastOrNull() },
             isBound = bindingViewModel::isBound,
         )

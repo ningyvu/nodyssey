@@ -33,6 +33,7 @@ import io.github.nodyssey.ui.settings.rememberAppLinkSettingsLauncher
 import io.github.nodyssey.ui.settings.theme.NodysseyTheme
 import io.github.nodyssey.ui.settings.theme.rememberResolvedNodysseyTheme
 import io.github.nodyssey.ui.sticker.LocalStickerLibraryProvider
+import io.github.plaza.designsys.component.LinkPrefetcher
 import io.github.plaza.designsys.component.LocalLinkPrefetcher
 import io.github.plaza.designsys.richtext.DismissTextSelectionOnTap
 import io.github.plaza.designsys.richtext.LocalStickerSizing
@@ -182,6 +183,12 @@ internal fun NodysseyChrome(
             // The handler and the prefetcher are one object because on Android they are one connection
             // to the browser: what gets warmed on press is what the tab is then launched through.
             val browserLinks = rememberBrowserLinks()
+            // Do not prefetch links on finger-down while external-link confirmation is enabled, so
+            // touching a disguised referral link never warms or contacts it before the user confirms.
+            val linkPrefetcher =
+                remember(settings.confirmExternalLinks, browserLinks) {
+                    if (settings.confirmExternalLinks) LinkPrefetcher {} else browserLinks.prefetcher
+                }
             // 测评对比's basket rides here for the reason 测评报告 does: a report turns up wherever a
             // post body does, and the card is what adds to it.
             val reportCompareBasket = rememberReportCompareBasket(container.reportCompareStore)
@@ -189,7 +196,7 @@ internal fun NodysseyChrome(
             val imageHostRepositoryProvider = remember(container) { { container.imageHostRepository } }
             CompositionLocalProvider(
                 LocalUriHandler provides browserLinks.uriHandler,
-                LocalLinkPrefetcher provides browserLinks.prefetcher,
+                LocalLinkPrefetcher provides linkPrefetcher,
                 LocalReportFormat provides settings.reportFormat,
                 LocalReportCompareBasket provides reportCompareBasket,
                 LocalStickerSizing provides stickerSizing,

@@ -99,6 +99,7 @@ class SettingsRepository(
                     ?: FeedSort.LAST_REPLY,
                 homePageBar = preferences[KEY_HOME_PAGE_BAR] ?: true,
                 clipboardPostPrompt = preferences[KEY_CLIPBOARD_POST_PROMPT] ?: true,
+                confirmExternalLinks = preferences[KEY_CONFIRM_EXTERNAL_LINKS] ?: true,
                 holidayTheme = preferences[KEY_HOLIDAY_THEME] ?: false,
                 searchHistory = decodeSearchHistory(preferences),
                 recentBoards = decodeValues(preferences[KEY_RECENT_BOARDS]),
@@ -318,6 +319,9 @@ class SettingsRepository(
 
     /** 识别剪贴板中的帖子; see [UserSettings.clipboardPostPrompt]. */
     suspend fun setClipboardPostPrompt(enabled: Boolean) = edit { it[KEY_CLIPBOARD_POST_PROMPT] = enabled }
+
+    /** 打开站外链接前确认; see [UserSettings.confirmExternalLinks]. */
+    suspend fun setConfirmExternalLinks(enabled: Boolean) = edit { it[KEY_CONFIRM_EXTERNAL_LINKS] = enabled }
 
     /**
      * The clipboard link 识别剪贴板中的帖子 last asked about, or null before it ever has.
@@ -730,6 +734,7 @@ class SettingsRepository(
         private val KEY_FEED_SORT = stringPreferencesKey("feed_sort")
         private val KEY_HOME_PAGE_BAR = booleanPreferencesKey("home_page_bar")
         private val KEY_CLIPBOARD_POST_PROMPT = booleanPreferencesKey("clipboard_post_prompt")
+        private val KEY_CONFIRM_EXTERNAL_LINKS = booleanPreferencesKey("confirm_external_links")
         private val KEY_LAST_CLIPBOARD_POST_LINK = stringPreferencesKey("last_clipboard_post_link")
         private val KEY_ONBOARDING_SEEN = booleanPreferencesKey("onboarding_seen")
         private val KEY_ONE_HAND_TIP_DISMISSED = booleanPreferencesKey("one_hand_tip_dismissed")
@@ -930,6 +935,11 @@ data class UserSettings(
      * away on its own, and the reader who copied a thread link elsewhere almost always wants it.
      */
     val clipboardPostPrompt: Boolean = true,
+    /**
+     * 打开站外链接前确认: show the full unwrapped URL with a copy action before handing a link from
+     * user content to the browser, so disguised affiliate/tracking URLs are never opened blindly.
+     */
+    val confirmExternalLinks: Boolean = true,
     /** Local mirror of the account's Remote 启用节日主题 switch. */
     val holidayTheme: Boolean = false,
     val searchHistory: List<SearchHistoryEntry> = emptyList(),

@@ -382,6 +382,10 @@
     <string name="settings_clipboard_post_hint">Offer to open a copied post link when you come back</string>
     <string name="clipboard_post_prompt">Open the post on your clipboard?</string>
     <string name="clipboard_post_open">Open</string>
+    <string name="settings_confirm_external_links">Confirm external links</string>
+    <string name="settings_confirm_external_links_hint">Preview and copy the full URL before opening links outside NodeSeek</string>
+    <string name="external_link_confirm_title">Open external link</string>
+    <string name="external_link_confirm_open">Open</string>
     <string name="settings_wifi_images">Load images on Wi-Fi only</string>
     <string name="settings_wifi_images_hint">On mobile data, tap an image to load it</string>
     <string name="settings_clear_cache">Clear the cache</string>

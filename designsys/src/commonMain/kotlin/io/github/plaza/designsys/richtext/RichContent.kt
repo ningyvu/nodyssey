@@ -298,6 +298,10 @@ private fun RichBlockColumn(
                 var i = 0
                 while (i < nodes.size) {
                     val node = nodes[i]
+                    if (node is RichNode.ListBlock && node.items.none { it.isNotEmpty() }) {
+                        i++
+                        continue
+                    }
                     if (node is RichNode.BlockImage) {
                         var end = i + 1
                         while (end < nodes.size && nodes[end] is RichNode.BlockImage) end++
@@ -467,9 +471,11 @@ private fun RichBlock(
                 }
             }
 
-        is RichNode.ListBlock ->
+        is RichNode.ListBlock -> {
+            val items = node.items.filter { it.isNotEmpty() }
+            if (items.isEmpty()) return
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                node.items.forEachIndexed { index, item ->
+                items.forEachIndexed { index, item ->
                     Row {
                         Text(
                             text = if (node.ordered) "${index + 1}." else "•",
@@ -501,6 +507,7 @@ private fun RichBlock(
                     }
                 }
             }
+        }
 
         is RichNode.Table -> DataTable(node = node, onLinkClick = onLinkClick, onImageClick = onImageClick)
 

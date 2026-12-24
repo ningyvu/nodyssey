@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -590,6 +591,29 @@ class PostDetailScreenTest {
         composeRule.onNodeWithText("#12").performTouchInput { longClick() }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("回复 nssk").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a long multi-line signature clips overflow past the cap and skips empty bullets`() {
+        val signature =
+            listOf(
+                RichNode.ListBlock(ordered = false, items = listOf(emptyList(), emptyList(), emptyList())),
+            ) + (1..8).map { RichNode.Paragraph(listOf(InlineNode.Text("sig-line-$it"))) }
+        setScreen(
+            PostDetailUiState(
+                title = "t",
+                body = content("the opening post", author = "op", reactions = PostReactions()),
+                comments =
+                listOf(
+                    content("a short reply", author = "grey", floor = "#1", reactions = PostReactions())
+                        .copy(signatureNodes = signature),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("sig-line-1").assertIsDisplayed()
+        composeRule.onAllNodesWithText("•").assertCountEquals(0)
+        composeRule.onNodeWithText("sig-line-8").assertIsNotDisplayed()
     }
 
     /** One page of a long thread, loaded on its own — what a jump or a notification produces. */

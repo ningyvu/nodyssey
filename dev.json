@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.40",
-  "tag": "v1.2.40",
-  "publishedOn": "2026-12-23",
-  "notes": "### 新增\n\n- 打开站外链接前确认：点击帖子、评论、签名、个人简介、私信或内置网页中的站外链接时，先弹窗展示目标域名与解包后的完整网址，支持一键复制链接、继续打开或取消，并关闭触碰预加载，防止误点推广链接（可在「设置 › 内容 › 打开站外链接前确认」开关，默认开启）。",
+  "versionName": "1.2.41",
+  "tag": "v1.2.41",
+  "publishedOn": "2026-12-24",
+  "notes": "### 修复\n\n- 限制楼层签名的最大显示高度（与 NodeSeek 网页版 `44px` 裁剪规则一致并随阅读字号自适应缩放），避免超长签名占满评论卡片。\n- 过滤无内容的空列表项，避免空 `<li>` 渲染成孤立的空白圆点 `•`。",
   "apk": {
-    "name": "nodyssey-1.2.40.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.40/nodyssey-1.2.40.apk",
+    "name": "nodyssey-1.2.41.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.41/nodyssey-1.2.41.apk",
     "sizeBytes": 6288115,
-    "sha256": "0cd2202ed7910e850bcd3f7a5593926caacded42d2b8b65311fb672dc83bc521"
+    "sha256": "057331aba65bb969e55586b1e0928be1ea71a7454dcb086994c63e87f6ffec68"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.40"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.41"
 }

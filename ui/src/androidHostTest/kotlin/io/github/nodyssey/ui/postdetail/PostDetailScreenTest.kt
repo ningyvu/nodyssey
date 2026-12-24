@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -612,8 +611,10 @@ class PostDetailScreenTest {
         )
 
         composeRule.onNodeWithText("sig-line-1").assertIsDisplayed()
+        composeRule.onNodeWithText("sig-line-2").assertIsDisplayed()
         composeRule.onAllNodesWithText("•").assertCountEquals(0)
-        composeRule.onNodeWithText("sig-line-8").assertIsNotDisplayed()
+        composeRule.onNodeWithText("sig-line-3").assertDoesNotExist()
+        composeRule.onNodeWithText("sig-line-8").assertDoesNotExist()
     }
 
     /** One page of a long thread, loaded on its own — what a jump or a notification produces. */

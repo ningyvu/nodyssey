@@ -74,7 +74,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -84,7 +83,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -99,10 +97,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nodyssey.ThreadPreview
@@ -2009,42 +2005,24 @@ private fun UserSignature(
         bodyStyle.asSignature().copy(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    // NodeSeek clips `.signature` at `max-height: 44px; overflow: hidden;` so multi-line signatures
-    // (or old lines pushed down past the fold) cannot take over a short reply. Scale the cap off
-    // `lineHeight` when the reading size grows so two lines of text are not sliced in half.
-    val maxSignatureHeight =
-        with(LocalDensity.current) {
-            val scaled =
-                if (signatureStyle.lineHeight.isSpecified) {
-                    (signatureStyle.lineHeight * SIGNATURE_MAX_LINES).toDp()
-                } else {
-                    SIGNATURE_MIN_MAX_HEIGHT
-                }
-            maxOf(SIGNATURE_MIN_MAX_HEIGHT, scaled)
-        }
 
     Column(modifier) {
         HorizontalDivider(
             color = LocalPlazaLayers.current.divider,
             modifier = Modifier.padding(bottom = Spacing.sm),
         )
-        Box(
-            modifier = Modifier
-                .clipToBounds()
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
-                    val limit = maxSignatureHeight.roundToPx()
-                    layout(placeable.width, minOf(placeable.height, limit)) { placeable.place(0, 0) }
-                },
-        ) {
-            PostRichContent(
-                nodes = nodes,
-                onLinkClick = onOpenBrowser,
-                onImageClick = onImageClick,
-                onQuoteRefClick = { onJumpToFloor(it.floor) },
-                textStyle = signatureStyle,
-            )
-        }
+        // NodeSeek clips `.signature` at `max-height: 44px; overflow: hidden;` (two lines of
+        // signature text) so multi-line signatures cannot take over a short reply. Capping by
+        // line count instead of a raw pixel box keeps the two-line ceiling at every reading size
+        // without slicing a third line horizontally through its glyphs.
+        PostRichContent(
+            nodes = nodes,
+            onLinkClick = onOpenBrowser,
+            onImageClick = onImageClick,
+            onQuoteRefClick = { onJumpToFloor(it.floor) },
+            textStyle = signatureStyle,
+            maxLines = SIGNATURE_MAX_LINES,
+        )
     }
 }
 
@@ -2054,9 +2032,8 @@ private fun hasVisibleSignatureNode(node: RichNode): Boolean =
         else -> true
     }
 
-/** Matches NodeSeek web's `.signature { max-height: 44px; overflow: hidden; }`. */
-private val SIGNATURE_MIN_MAX_HEIGHT = 44.dp
-private const val SIGNATURE_MAX_LINES = 2.2f
+/** Matches NodeSeek web's `.signature { max-height: 44px; overflow: hidden; }` two-line ceiling. */
+private const val SIGNATURE_MAX_LINES = 2
 
 /** Tappable only when the uid was actually parsed; a dead ripple would promise a screen we cannot open. */
 private fun Modifier.authorClickable(uid: Long?, onAuthorClick: (Long) -> Unit): Modifier =

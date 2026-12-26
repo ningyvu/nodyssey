@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.42",
+      "tag": "v1.2.42",
+      "publishedOn": "2026-12-26",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.42",
+      "notes": "### 修复\n\n- 楼层签名改为按两行预算整行截断与省略（多块之间共享行数预算），消除此前固定高度裁剪导致第三行文字被腰斩的问题。\n- 移除签名样式继承自正文的额外字距（`0.2.sp`），避免常规两行签名在评论列中多出单个孤字换行，与网页版显示保持一致。"
+    },
+    {
       "versionName": "1.2.41",
       "tag": "v1.2.41",
       "publishedOn": "2026-12-24",

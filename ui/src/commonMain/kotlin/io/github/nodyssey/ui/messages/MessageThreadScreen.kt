@@ -897,7 +897,10 @@ private fun MessageComposer(
         rememberImagePicker(
             maxItems = MAX_IMAGES_PER_PICK,
             fallbackName = stringResource(Res.string.composer_image_default_name),
-            onPicked = onPickImages,
+            onPicked = { picked ->
+                if (picked.isNotEmpty()) editorState.closePanels()
+                onPickImages(picked)
+            },
         )
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current

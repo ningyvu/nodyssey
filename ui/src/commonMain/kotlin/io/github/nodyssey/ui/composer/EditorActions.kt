@@ -15,8 +15,8 @@ import io.github.plaza.designsys.editor.EditorAction
  *   card, "先写，后排版"; on 2026-10-08 the strip came back.)
  * - [Message] is the shortest, and only that: every key is available through its wrench, images
  *   included — `message/send` carries `content` as Markdown and the thread renders images in it.
- *   The image host's key is on it by default (asked for, 2026-10-08); the photo picker is not, and
- *   stays one wrench away.
+ *   Both the photo picker and the image host's key sit on it by default beside emoji so a user can
+ *   upload a new picture or reuse an already-hosted one without digging into the wrench first.
  *   No preview, because a message renders into a bubble the moment it is sent; getting it wrong
  *   costs a second message, not a deleted topic.
  * - [Signature] omits images and quotes because NodeSeek's own helper text says signatures support
@@ -46,11 +46,12 @@ object EditorActions {
 
     val Message =
         listOf(
+            EditorAction.IMAGE,
+            EditorAction.HOSTED_IMAGE,
+            EditorAction.EMOJI,
             EditorAction.BOLD,
             EditorAction.CODE,
             EditorAction.LINK,
-            EditorAction.HOSTED_IMAGE,
-            EditorAction.EMOJI,
         )
 
     val Signature =

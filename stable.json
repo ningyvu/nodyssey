@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "stable",
-  "versionName": "1.2.42",
-  "tag": "v1.2.42",
-  "publishedOn": "2026-12-26",
-  "notes": "### 修复\n\n- 楼层签名改为按两行预算整行截断与省略（多块之间共享行数预算），消除此前固定高度裁剪导致第三行文字被腰斩的问题。\n- 移除签名样式继承自正文的额外字距（`0.2.sp`），避免常规两行签名在评论列中多出单个孤字换行，与网页版显示保持一致。",
+  "versionName": "1.2.43",
+  "tag": "v1.2.43",
+  "publishedOn": "2026-12-29",
+  "notes": "### 优化\n\n- 私聊界面 `+` 工具栏默认显示「图片」本地选图上传入口（排在「图床」之前，与发帖/回复一致），选图后自动收起工具面板以展示上传进度。",
   "apk": {
-    "name": "nodyssey-1.2.42.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.42/nodyssey-1.2.42.apk",
+    "name": "nodyssey-1.2.43.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.43/nodyssey-1.2.43.apk",
     "sizeBytes": 6288115,
-    "sha256": "54e95966d7ae003abbc0c3b40a64ad22cc3cd59b7febaf243ebe1fcfe99887bb"
+    "sha256": "cfd4b5af68e010bbca9c6c49cc4955d7de68799378aa94b45bc59772d23f12b7"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.42"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.43"
 }

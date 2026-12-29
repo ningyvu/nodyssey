@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.43",
+      "tag": "v1.2.43",
+      "publishedOn": "2026-12-29",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.43",
+      "notes": "### 优化\n\n- 私聊界面 `+` 工具栏默认显示「图片」本地选图上传入口（排在「图床」之前，与发帖/回复一致），选图后自动收起工具面板以展示上传进度。"
+    },
+    {
       "versionName": "1.2.42",
       "tag": "v1.2.42",
       "publishedOn": "2026-12-26",

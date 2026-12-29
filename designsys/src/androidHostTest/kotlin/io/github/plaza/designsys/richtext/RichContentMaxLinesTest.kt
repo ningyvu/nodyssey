@@ -115,4 +115,50 @@ class RichContentMaxLinesTest {
         composeRule.onNodeWithText("item-3").assertDoesNotExist()
         composeRule.onNodeWithText("item-4").assertDoesNotExist()
     }
+
+    @Test
+    fun `an oversized block after the first is disposed rather than left hidden in composition`() {
+        val nodes =
+            listOf(
+                RichNode.Paragraph(listOf(InlineNode.Text("first-line"))),
+                RichNode.CodeBlock(code = "hidden-1\nhidden-2\nhidden-3\nhidden-4\nhidden-5", language = null),
+            )
+        composeRule.setContent {
+            PlazaTheme {
+                RichContent(
+                    nodes = nodes,
+                    onLinkClick = {},
+                    onImageClick = {},
+                    textStyle = MaterialTheme.typography.bodyMedium.asSignature(),
+                    maxLines = 2,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("first-line").assertIsDisplayed()
+        composeRule.onNode(hasText("hidden-1", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a large finite maxLines does not overflow the height ceiling`() {
+        val nodes =
+            listOf(
+                RichNode.Paragraph(listOf(InlineNode.Text("line-one"))),
+                RichNode.Paragraph(listOf(InlineNode.Text("line-two"))),
+            )
+        composeRule.setContent {
+            PlazaTheme {
+                RichContent(
+                    nodes = nodes,
+                    onLinkClick = {},
+                    onImageClick = {},
+                    textStyle = MaterialTheme.typography.bodyMedium.asSignature(),
+                    maxLines = Int.MAX_VALUE - 1,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("line-one").assertIsDisplayed()
+        composeRule.onNodeWithText("line-two").assertIsDisplayed()
+    }
 }

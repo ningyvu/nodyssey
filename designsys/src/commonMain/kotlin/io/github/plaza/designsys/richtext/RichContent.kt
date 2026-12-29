@@ -298,8 +298,8 @@ private fun RichBlockColumn(
     voteContent: @Composable (Long) -> Unit,
     codeBlockContent: @Composable (RichNode.CodeBlock) -> Unit,
     stardustContent: @Composable (RichNode.StardustReceive) -> Unit,
+    maxLines: Int,
     modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE,
 ) {
     if (maxLines <= 0) return
     // Consecutive images are one unit, not a stack of blocks. A run of badges — the `runs` and
@@ -313,10 +313,6 @@ private fun RichBlockColumn(
                 var i = 0
                 while (i < nodes.size) {
                     val node = nodes[i]
-                    if (node is RichNode.ListBlock && node.items.none { it.isNotEmpty() }) {
-                        i++
-                        continue
-                    }
                     if (node is RichNode.BlockImage) {
                         var end = i + 1
                         while (end < nodes.size && nodes[end] is RichNode.BlockImage) end++
@@ -337,10 +333,31 @@ private fun RichBlockColumn(
         }
     if (units.isEmpty()) return
     if (maxLines < Int.MAX_VALUE) {
+        val single = (units.singleOrNull() as? BlockUnit.Single)?.node
+        if (single is RichNode.Paragraph || single is RichNode.Heading) {
+            // Fast path for the common single-paragraph/heading signature: `InlineText` already
+            // bounds the lines, so rows in a `LazyColumn` do not pay for a `SubcomposeLayout`.
+            val render: @Composable () -> Unit = {
+                RichBlock(
+                    node = single,
+                    onLinkClick = onLinkClick,
+                    onImageClick = onImageClick,
+                    onQuoteRefClick = onQuoteRefClick,
+                    textStyle = textStyle,
+                    voteContent = voteContent,
+                    codeBlockContent = codeBlockContent,
+                    stardustContent = stardustContent,
+                    maxLines = maxLines,
+                )
+            }
+            if (modifier === Modifier) render() else Box(modifier) { render() }
+            return
+        }
         val density = LocalDensity.current
         val lineHeightPx = resolvedLineHeightPx(textStyle, density)
         val blockGapPx = with(density) { Spacing.xs.roundToPx() }
         CappedVerticalBlocks(
+            contentKey = units,
             count = units.size,
             maxLines = maxLines,
             lineHeightPx = lineHeightPx,
@@ -400,17 +417,22 @@ private fun resolvedLineHeightPx(style: TextStyle, density: Density): Float =
         }
     }.coerceAtLeast(1f)
 
+private class CappedWidthTracker(var maxWidth: Int = -1)
+
 /**
  * Lays out vertical rich-text blocks under a shared [maxLines] budget without slicing any text
  * line horizontally mid-glyph.
  *
  * Each block receives the remaining line count so text blocks truncate on a whole line with an
- * ellipsis, and blocks after the budget runs out are never composed. A later non-text block (such
- * as an oversized image) that crosses the height ceiling is dropped rather than clipped in half;
- * only an oversized first block is clipped to the ceiling so it cannot expand the host row.
+ * ellipsis, and blocks after the budget runs out are never composed. When a non-text block after
+ * the first crosses the height ceiling, [visibleLimit] is lowered so the follow-up measure pass
+ * stops before it and `SubcomposeLayout` disposes that hidden slot (cancelling hidden image loads
+ * and unregistering hidden text from `SelectionContainer`). Only an oversized first block is
+ * clipped to the ceiling so it cannot expand the host row.
  */
 @Composable
 private fun CappedVerticalBlocks(
+    contentKey: Any,
     count: Int,
     maxLines: Int,
     lineHeightPx: Float,
@@ -419,16 +441,30 @@ private fun CappedVerticalBlocks(
     itemContent: @Composable (index: Int, remainingLines: Int) -> Unit,
 ) {
     // Allow 2px per line for StaticLayout rounding so N complete lines are never rejected by a
-    // 1px ceiling difference, while N + 1 lines still stay well over the cap.
-    val maxHeightPx = (ceil(lineHeightPx).toInt() + 2) * maxLines + blockGapPx * (maxLines - 1)
+    // 1px ceiling difference, while N + 1 lines still stay well over the cap. Compute in Long so
+    // large `maxLines` values cannot overflow Int.
+    val maxHeightPx =
+        ((ceil(lineHeightPx).toLong() + 2L) * maxLines.toLong() + blockGapPx.toLong() * (maxLines - 1).toLong())
+            .coerceIn(0L, Int.MAX_VALUE.toLong())
+            .toInt()
+    var visibleLimit by remember(contentKey, maxLines, maxHeightPx) { mutableIntStateOf(count) }
+    val widthTracker = remember(contentKey, maxLines, maxHeightPx) { CappedWidthTracker() }
     SubcomposeLayout(modifier = modifier.clipToBounds()) { constraints ->
+        val limit =
+            if (widthTracker.maxWidth != constraints.maxWidth) {
+                widthTracker.maxWidth = constraints.maxWidth
+                if (visibleLimit != count) visibleLimit = count
+                count
+            } else {
+                minOf(count, visibleLimit)
+            }
         val childConstraints = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
-        val placed = ArrayList<Pair<Placeable, Int>>(minOf(count, maxLines))
+        val placed = ArrayList<Pair<Placeable, Int>>(minOf(limit, maxLines))
         var remainingLines = maxLines
         var y = 0
         var width = constraints.minWidth
 
-        for (index in 0 until count) {
+        for (index in 0 until limit) {
             if (remainingLines <= 0) break
             val gap = if (placed.isEmpty()) 0 else blockGapPx
             val measurables = subcompose(index) { itemContent(index, remainingLines) }
@@ -436,12 +472,15 @@ private fun CappedVerticalBlocks(
             val placeable = measurables.first().measure(childConstraints)
             if (placeable.height == 0) continue
 
-            val nextY = y + gap + placeable.height
-            if (placed.isNotEmpty() && nextY > maxHeightPx) break
+            val nextY = y.toLong() + gap.toLong() + placeable.height.toLong()
+            if (placed.isNotEmpty() && nextY > maxHeightPx.toLong()) {
+                visibleLimit = index
+                break
+            }
 
             placed += placeable to (y + gap)
             width = maxOf(width, placeable.width)
-            y = nextY
+            y = nextY.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             val linesUsed = ((placeable.height + lineHeightPx * 0.5f) / lineHeightPx).toInt().coerceAtLeast(1)
             remainingLines -= linesUsed
         }
@@ -604,7 +643,7 @@ private fun RichBlock(
             }
 
         is RichNode.ListBlock -> {
-            val items = node.items.filter { it.isNotEmpty() }
+            val items = node.items
             if (items.isEmpty()) return
             val renderItem: @Composable (Int, List<RichNode>, Int) -> Unit = { index, item, itemMaxLines ->
                 Row {
@@ -656,6 +695,7 @@ private fun RichBlock(
             if (maxLines < Int.MAX_VALUE) {
                 val density = LocalDensity.current
                 CappedVerticalBlocks(
+                    contentKey = items,
                     count = items.size,
                     maxLines = maxLines,
                     lineHeightPx = resolvedLineHeightPx(textStyle, density),
@@ -768,6 +808,7 @@ private fun TabGroup(
             voteContent = voteContent,
             codeBlockContent = codeBlockContent,
             stardustContent = stardustContent,
+            maxLines = Int.MAX_VALUE,
             modifier = Modifier.padding(Spacing.md),
         )
     }
@@ -862,6 +903,7 @@ private fun FoldBlock(
                     voteContent = voteContent,
                     codeBlockContent = codeBlockContent,
                     stardustContent = stardustContent,
+                    maxLines = Int.MAX_VALUE,
                     modifier = Modifier.padding(Spacing.md),
                 )
             }
@@ -1430,7 +1472,7 @@ private fun InlineText(
     style: TextStyle,
     onLinkClick: (String) -> Unit,
     onQuoteRefClick: (InlineNode.QuoteRef) -> Unit,
-    maxLines: Int = Int.MAX_VALUE,
+    maxLines: Int,
 ) {
     if (inlines.isEmpty()) return
 

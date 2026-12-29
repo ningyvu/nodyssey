@@ -593,11 +593,8 @@ class PostDetailScreenTest {
     }
 
     @Test
-    fun `a long multi-line signature clips overflow past the cap and skips empty bullets`() {
-        val signature =
-            listOf(
-                RichNode.ListBlock(ordered = false, items = listOf(emptyList(), emptyList(), emptyList())),
-            ) + (1..8).map { RichNode.Paragraph(listOf(InlineNode.Text("sig-line-$it"))) }
+    fun `a long multi-line signature caps overflow at two lines`() {
+        val signature = (1..8).map { RichNode.Paragraph(listOf(InlineNode.Text("sig-line-$it"))) }
         setScreen(
             PostDetailUiState(
                 title = "t",
@@ -612,7 +609,6 @@ class PostDetailScreenTest {
 
         composeRule.onNodeWithText("sig-line-1").assertIsDisplayed()
         composeRule.onNodeWithText("sig-line-2").assertIsDisplayed()
-        composeRule.onAllNodesWithText("•").assertCountEquals(0)
         composeRule.onNodeWithText("sig-line-3").assertDoesNotExist()
         composeRule.onNodeWithText("sig-line-8").assertDoesNotExist()
     }

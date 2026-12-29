@@ -1999,7 +1999,7 @@ private fun UserSignature(
     onJumpToFloor: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (nodes.none(::hasVisibleSignatureNode)) return
+    if (nodes.isEmpty()) return
 
     val signatureStyle =
         bodyStyle.asSignature().copy(
@@ -2025,12 +2025,6 @@ private fun UserSignature(
         )
     }
 }
-
-private fun hasVisibleSignatureNode(node: RichNode): Boolean =
-    when (node) {
-        is RichNode.ListBlock -> node.items.any { item -> item.any(::hasVisibleSignatureNode) }
-        else -> true
-    }
 
 /** Matches NodeSeek web's `.signature { max-height: 44px; overflow: hidden; }` two-line ceiling. */
 private const val SIGNATURE_MAX_LINES = 2

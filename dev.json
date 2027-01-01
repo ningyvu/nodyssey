@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.44",
-  "tag": "v1.2.44",
+  "versionName": "1.2.45",
+  "tag": "v1.2.45",
   "publishedOn": "2027-01-01",
-  "notes": "### 修复\n\n- 解析 NodeSeek 新版 Fluent 动画表情（`<video class=\"sticker\">`）并映射为同路径配套的 `.png` 静态表情图，修复仅含该表情的楼层正文显示空白的问题。\n- 在表情面板的 `Fluent` 分组及短码解析中补齐站点全部 49 个 `:emoji00:`～`:emoji48:` 表情，发帖、回复与私信均可直接发送和渲染。",
+  "notes": "### 修复\n\n- 修复论坛 Fluent 视频表情（`<video class=\"sticker\">`）以静态图显示的问题，改为直接解码并循环播放透明背景的 VP9+Alpha `.webm` 动图，表情选择面板仍保持轻量静态预览。",
   "apk": {
-    "name": "nodyssey-1.2.44.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.44/nodyssey-1.2.44.apk",
-    "sizeBytes": 6288115,
-    "sha256": "f6a0f138c63702714e1beec2f2cf903b11a0f2f16237647f3955546f2ef6fc1f"
+    "name": "nodyssey-1.2.45.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.45/nodyssey-1.2.45.apk",
+    "sizeBytes": 6304143,
+    "sha256": "ddb1b248de8e495565f24032592b6006f742f0193eb4b2f45ee07b5782f188bc"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.44"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.45"
 }

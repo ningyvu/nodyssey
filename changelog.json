@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.45",
+      "tag": "v1.2.45",
+      "publishedOn": "2027-01-01",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.45",
+      "notes": "### 修复\n\n- 修复论坛 Fluent 视频表情（`<video class=\"sticker\">`）以静态图显示的问题，改为直接解码并循环播放透明背景的 VP9+Alpha `.webm` 动图，表情选择面板仍保持轻量静态预览。"
+    },
+    {
       "versionName": "1.2.44",
       "tag": "v1.2.44",
       "publishedOn": "2027-01-01",

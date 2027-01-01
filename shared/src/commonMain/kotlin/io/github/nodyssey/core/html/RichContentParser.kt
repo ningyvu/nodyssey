@@ -519,24 +519,37 @@ object RichContentParser {
 
     /**
      * NodeSeek renders its animated Fluent stickers (`:emoji00:`..`:emoji48:`) as
-     * `<video class="sticker"><source src="/static/image/sticker/emoji/00.webm">...</video>` and
-     * hosts a companion `.png` still at the same path. Mapping video stickers onto that still keeps
-     * them inside the inline sticker renderer, offline cache and share card without allocating
-     * hardware video decoders in a scrolling thread.
+     * `<video class="sticker"><source src="/static/image/sticker/emoji/00.webm">...</video>`.
+     * Prefer the `.webm` source so Android can play it through `WebmStickerDecoder`; fall back to
+     * the companion `.png` still when only a non-WebM source (such as `.mov`) is present.
      */
     private fun parseVideoSticker(element: Element): InlineNode.Sticker? {
+        val sources =
+            element.children().filter { it.tagName() == "source" && it.hasAttr("src") }
         val rawSrc =
             element.attr("src").ifBlank {
-                element.children()
-                    .firstOrNull { it.tagName() == "source" && it.hasAttr("src") }
-                    ?.attr("src")
-                    .orEmpty()
+                sources.firstOrNull { isWebmSource(it) }?.attr("src")
+                    ?: sources.firstOrNull()?.attr("src").orEmpty()
             }
         if (rawSrc.isBlank()) return null
         if (!element.hasClass(STICKER_CLASS) && !NodeSeekSite.isStickerUrl(rawSrc)) return null
         val url = NodeSeekSite.absoluteUrl(rawSrc) ?: return null
+        val resolvedUrl =
+            if (isWebmUrl(url)) {
+                url
+            } else {
+                NodeSeekSite.stickerStillUrl(url)
+            }
         val alt = element.attr("alt").ifBlank { null }
-        return InlineNode.Sticker(NodeSeekSite.stickerStillUrl(url), alt)
+        return InlineNode.Sticker(resolvedUrl, alt)
+    }
+
+    private fun isWebmSource(source: Element): Boolean =
+        source.attr("type").contains("webm", ignoreCase = true) || isWebmUrl(source.attr("src"))
+
+    private fun isWebmUrl(url: String): Boolean {
+        val pathEnd = url.indexOfAny(charArrayOf('?', '#')).let { if (it < 0) url.length else it }
+        return url.substring(0, pathEnd).endsWith(".webm", ignoreCase = true)
     }
 
     /** Everything a finished run of inline content needs: trimmed, with quote references folded. */

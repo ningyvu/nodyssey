@@ -1,5 +1,6 @@
 package io.github.nodyssey.ui.composer
 
+import io.github.nodyssey.core.NodeSeekSite
 import io.github.nodyssey.core.NodeSeekStickers
 import io.github.plaza.designsys.editor.EmojiEntry
 import io.github.plaza.designsys.editor.EmojiGroup
@@ -30,10 +31,14 @@ class NodeSeekEmojiTest {
             .flatMap(EmojiGroup::entries)
             .filterIsInstance<EmojiEntry.Sticker>()
 
-        assertTrue(stickers.all { NodeSeekStickers.urlFor(it.name) == it.url })
+        assertTrue(stickers.all { NodeSeekSite.stickerStillUrl(NodeSeekStickers.urlFor(it.name)!!) == it.url })
+        assertEquals(
+            "https://www.nodeseek.com/static/image/sticker/emoji/00.webm",
+            NodeSeekStickers.urlFor("emoji00"),
+        )
         assertEquals(
             "https://www.nodeseek.com/static/image/sticker/emoji/00.png",
-            NodeSeekStickers.urlFor("emoji00"),
+            stickers.first { it.name == "emoji00" }.url,
         )
         // And nothing beyond it: a name the site has never shipped has to stay text, or a message
         // reading "8:30:" would draw a broken image where the time was.

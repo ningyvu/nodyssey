@@ -34,8 +34,8 @@ object NodeSeekStickers {
     val XHJ: List<String> = (1..32).map { "xhj${it.pad(3)}" }
 
     /**
-     * Fluent — the `emoji` set (`00`..`48`), rendered as `<video class="sticker">` in post HTML
-     * with a companion `.png` still at `/static/image/sticker/emoji/{code}.png`.
+     * Fluent — the `emoji` set (`00`..`48`), rendered as animated VP9+alpha `.webm` videos in post
+     * HTML with companion `.png` stills at `/static/image/sticker/emoji/{code}.png` for the picker.
      */
     val EMOJI: List<String> = (0..48).map { "emoji${it.pad(2)}" }
 
@@ -47,7 +47,7 @@ object NodeSeekStickers {
             AC.forEach { put(it, "png") }
             YCT.forEach { put(it, "gif") }
             (1..32).forEach { put("xhj${it.pad(3)}", if (it in XHJ_PNG) "png" else "gif") }
-            EMOJI.forEach { put(it, "png") }
+            EMOJI.forEach { put(it, "webm") }
         }
 
     /** Every shortcode the site offers, in the order its editor lists them. */

@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import io.github.nodyssey.core.NodeSeekSite
 import io.github.nodyssey.core.NodeSeekStickers
 import io.github.nodyssey.data.sticker.StickerCdnSettings
 import io.github.nodyssey.ui.resources.Res
@@ -71,7 +72,9 @@ private fun stickers(names: List<String>): List<EmojiEntry.Sticker> =
         EmojiEntry.Sticker(
             name = name,
             shortcode = " :$name: ",
-            url = requireNotNull(NodeSeekStickers.urlFor(name)),
+            // Keep the 49-cell Fluent picker on static `.png` stills, matching NodeSeek's own web
+            // editor, so opening the panel does not decode dozens of animated WebMs at once.
+            url = NodeSeekSite.stickerStillUrl(requireNotNull(NodeSeekStickers.urlFor(name))),
         )
     }
 

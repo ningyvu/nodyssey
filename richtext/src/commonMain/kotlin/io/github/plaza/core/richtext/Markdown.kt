@@ -136,7 +136,7 @@ private fun splitImages(
     for (node in inlines) {
         if (node is InlineNode.Image) {
             flush()
-            blocks += RichNode.BlockImage(url = node.url, alt = node.alt)
+            blocks += RichNode.BlockImage(url = node.url, alt = node.alt, linkUrl = node.linkUrl)
         } else {
             pending += node
         }
@@ -431,7 +431,18 @@ private fun parseInlines(
                     index++
                 } else {
                     flush()
-                    result += link(span, style, shortcode)
+                    val imageMatch = BLOCK_IMAGE.matchEntire(span.label.trim())
+                    result +=
+                        if (imageMatch != null) {
+                            val imageUrl = linkDestination(imageMatch.groupValues[2])
+                            InlineNode.Image(
+                                url = imageUrl,
+                                alt = imageMatch.groupValues[1].ifBlank { null },
+                                linkUrl = span.url.takeUnless { it == imageUrl },
+                            )
+                        } else {
+                            link(span, style, shortcode)
+                        }
                     index = span.end
                 }
             }
@@ -632,17 +643,26 @@ private fun String.runLengthAt(start: Int): Int {
 }
 
 /**
- * An image on a line of its own, with or without the link a readme wraps it in.
+ * An image on a line of its own, with or without the link a readme or post wraps it in.
  *
- * `[![卡片](https://…/card)](https://ippurity.com "点击查看IP信息")` is a clickable image on the site;
- * here it is the image, and the link is dropped — which is what the HTML parser already does with
- * the `<a><img></a>` the site generates from it.
+ * `[![卡片](https://…/card)](https://ippurity.com "点击查看IP信息")` preserves both the image URL and
+ * the outer link target (dropping self-links that only point back to the exact same image URL).
  */
 private fun blockImage(line: String): RichNode.BlockImage? {
-    val match = BLOCK_IMAGE.matchEntire(line) ?: LINKED_BLOCK_IMAGE.matchEntire(line) ?: return null
+    val bare = BLOCK_IMAGE.matchEntire(line)
+    if (bare != null) {
+        return RichNode.BlockImage(
+            url = linkDestination(bare.groupValues[2]),
+            alt = bare.groupValues[1].ifBlank { null },
+        )
+    }
+    val linked = LINKED_BLOCK_IMAGE.matchEntire(line) ?: return null
+    val url = linkDestination(linked.groupValues[2])
+    val linkUrl = linkDestination(linked.groupValues[3]).takeIf { it.isNotEmpty() && it != url }
     return RichNode.BlockImage(
-        url = linkDestination(match.groupValues[2]),
-        alt = match.groupValues[1].ifBlank { null },
+        url = url,
+        alt = linked.groupValues[1].ifBlank { null },
+        linkUrl = linkUrl,
     )
 }
 
@@ -653,5 +673,5 @@ private val DIVIDER = Regex("^(-{3,}|\\*{3,})$")
 private val UNORDERED_LIST = Regex("^\\s*[-*+]\\s+(.+)$")
 private val ORDERED_LIST = Regex("^\\s*\\d+[.)]\\s+(.+)$")
 private val BLOCK_IMAGE = Regex("^!\\[([^]]*)]\\(([^)]+)\\)$")
-private val LINKED_BLOCK_IMAGE = Regex("^\\[!\\[([^]]*)]\\(([^)]+)\\)]\\([^)]+\\)$")
+private val LINKED_BLOCK_IMAGE = Regex("^\\[!\\[([^]]*)]\\(([^)]+)\\)]\\(([^)]+)\\)$")
 private val TABLE_UNDERLINE = Regex("^\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?$")

@@ -404,4 +404,25 @@ class RichContentParserTest {
             (nodes[1] as RichNode.Paragraph).inlines,
         )
     }
+
+    @Test
+    fun `linked block image preserves distinct target href and ignores self or script links`() {
+        val nodes =
+            parse(
+                """
+                <p><a href="https://verify.example/297D36"><img src="https://img.example/card.png" alt="验真卡片"></a></p>
+                <p><a href="https://img.example/same.png"><img src="https://img.example/same.png"></a></p>
+                <p><a href="javascript:void(0)"><img src="https://img.example/script.png"></a></p>
+                """.trimIndent(),
+            )
+
+        assertEquals(3, nodes.size)
+        val linked = nodes[0] as RichNode.BlockImage
+        assertEquals("https://img.example/card.png", linked.url)
+        assertEquals("验真卡片", linked.alt)
+        assertEquals("https://verify.example/297D36", linked.linkUrl)
+
+        assertEquals(null, (nodes[1] as RichNode.BlockImage).linkUrl)
+        assertEquals(null, (nodes[2] as RichNode.BlockImage).linkUrl)
+    }
 }

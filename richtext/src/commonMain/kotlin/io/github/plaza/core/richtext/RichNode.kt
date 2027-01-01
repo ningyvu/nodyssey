@@ -40,6 +40,8 @@ sealed interface RichNode {
     data class BlockImage(
         val url: String,
         val alt: String?,
+        /** Target URL when the image is wrapped in a link (`<a><img></a>` or `[![alt](img)](href)`). */
+        val linkUrl: String? = null,
     ) : RichNode
 
     /**
@@ -242,6 +244,7 @@ sealed interface InlineNode {
     data class Image(
         val url: String,
         val alt: String?,
+        val linkUrl: String? = null,
     ) : InlineNode
 
     /**

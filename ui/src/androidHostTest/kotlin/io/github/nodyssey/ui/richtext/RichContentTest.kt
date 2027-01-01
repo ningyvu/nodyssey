@@ -67,11 +67,12 @@ class RichContentTest {
         nodes: List<RichNode>,
         imageLoader: ImageLoader? = null,
         onLinkClick: (String) -> Unit = {},
+        onImageClick: (String) -> Unit = {},
     ) {
         imageLoader?.let(SingletonImageLoader::setUnsafe)
         composeRule.setContent {
             PlazaTheme {
-                PostRichContent(nodes = nodes, onLinkClick = onLinkClick, onImageClick = {})
+                PostRichContent(nodes = nodes, onLinkClick = onLinkClick, onImageClick = onImageClick)
             }
         }
     }
@@ -163,11 +164,39 @@ class RichContentTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun `tapping a linked image badge opens its link while tapping the image opens the viewer`() {
+        val followed = mutableListOf<String>()
+        val viewed = mutableListOf<String>()
+        setContent(
+            nodes = listOf(RichNode.BlockImage(url = IMAGE_URL, alt = "验真卡片", linkUrl = NQ_URL)),
+            imageLoader = imageLoader(SucceedingInterceptor()),
+            onLinkClick = followed::add,
+            onImageClick = viewed::add,
+        )
+
+        composeRule.onNodeWithText("打开链接").assertIsDisplayed().performClick()
+        assertTrue("expected link click, got $followed", followed == listOf(NQ_URL))
+        assertTrue("tapping badge must not open image viewer, got $viewed", viewed.isEmpty())
+
+        composeRule.onNodeWithContentDescription("验真卡片").performClick()
+        assertTrue("expected image viewer click, got $viewed", viewed == listOf(IMAGE_URL))
+    }
+
     private fun imageLoader(interceptor: Interceptor): ImageLoader =
         ImageLoader
             .Builder(ApplicationProvider.getApplicationContext<Context>())
             .components { add(interceptor) }
             .build()
+
+    private class SucceedingInterceptor : Interceptor {
+        override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
+            SuccessResult(
+                image = ColorImage(width = 300, height = 160),
+                request = chain.request,
+                dataSource = DataSource.MEMORY,
+            )
+    }
 
     /** An ordinary transport failure: the fetch was attempted and did not come back with pixels. */
     private class FailingInterceptor : Interceptor {

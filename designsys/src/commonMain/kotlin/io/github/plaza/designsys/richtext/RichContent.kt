@@ -3,6 +3,7 @@ package io.github.plaza.designsys.richtext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -126,6 +127,7 @@ import io.github.plaza.designsys.resources.richtext_fold_title_fallback
 import io.github.plaza.designsys.resources.richtext_image_label
 import io.github.plaza.designsys.resources.richtext_image_load_failed
 import io.github.plaza.designsys.resources.richtext_image_loading
+import io.github.plaza.designsys.resources.richtext_image_open_link
 import io.github.plaza.designsys.resources.richtext_image_view_full
 import io.github.plaza.designsys.resources.richtext_quote_reply
 import io.github.plaza.designsys.resources.richtext_sticker_description
@@ -753,7 +755,7 @@ private fun BlockImage(
             InlineImageError(
                 failure = failure,
                 onRetry = { retryToken++ },
-                onOpenInBrowser = { onLinkClick(node.url) },
+                onOpenInBrowser = { onLinkClick(node.linkUrl ?: node.url) },
             )
             return
         }
@@ -919,9 +921,69 @@ private fun BlockImage(
                     )
                 }
             }
+            val linkUrl = node.linkUrl
+            if (linkUrl != null && phase != InlineImagePhase.Loading) {
+                ImageLinkBadge(
+                    compact = displayWidth < IMAGE_LINK_BADGE_FULL_MIN_WIDTH,
+                    onClick = { onLinkClick(linkUrl) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm),
+                )
+            }
         }
     }
 }
+
+/**
+ * Corner link badge on a linked [RichNode.BlockImage] (`<a><img></a>` / `[![alt](img)](href)`).
+ *
+ * Kept at `TopEnd` so it never collides with the bottom `点击查看全图` scrim on tall cropped images,
+ * while letting taps on the image itself keep opening the full-screen image viewer.
+ */
+@Composable
+private fun ImageLinkBadge(
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val eink = LocalEinkMode.current
+    val background = if (eink) MaterialTheme.colorScheme.surface else Color.Black.copy(alpha = 0.62f)
+    val contentColor = if (eink) MaterialTheme.colorScheme.onSurface else Color.White
+    val label = stringResource(Res.string.richtext_image_open_link)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .clip(CircleShape)
+            .background(background)
+            .then(
+                if (eink) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                } else {
+                    Modifier
+                },
+            ).clickable(onClick = onClick)
+            .padding(
+                horizontal = if (compact) 6.dp else 8.dp,
+                vertical = if (compact) 6.dp else 4.dp,
+            ),
+    ) {
+        Icon(
+            imageVector = PlazaIcons.OpenInNew,
+            contentDescription = if (compact) label else null,
+            tint = contentColor,
+            modifier = Modifier.size(14.dp),
+        )
+        if (!compact) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = contentColor,
+            )
+        }
+    }
+}
+
+private val IMAGE_LINK_BADGE_FULL_MIN_WIDTH = 120.dp
 
 /**
  * What is left where an image failed: what happened, and the two things worth trying.
@@ -1455,7 +1517,7 @@ private fun InlineText(
                                 appendWithPangu(label, false) {
                                     withLink(
                                         LinkAnnotation.Url(
-                                            url = inline.url,
+                                            url = inline.linkUrl ?: inline.url,
                                             styles = linkStyles,
                                             linkInteractionListener = linkListener,
                                         ),

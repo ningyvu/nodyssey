@@ -97,6 +97,20 @@ class MarkdownTest {
 
         assertEquals("访客IP信息卡片", image.alt)
         assertEquals("https://my.ippurity.com/v1/card", image.url)
+        assertEquals("https://ippurity.com", image.linkUrl)
+    }
+
+    @Test
+    fun `preserves linkUrl for inline linked images and drops self-links`() {
+        val inlineNodes = parseMarkdown("验真 [![卡片](https://img.example/card.png)](https://verify.example/1)")
+        val linked = inlineNodes[1] as RichNode.BlockImage
+        assertEquals("https://img.example/card.png", linked.url)
+        assertEquals("https://verify.example/1", linked.linkUrl)
+
+        val selfLinked =
+            parseMarkdown("[![图](https://img.example/same.png)](https://img.example/same.png)")
+                .single() as RichNode.BlockImage
+        assertEquals(null, selfLinked.linkUrl)
     }
 
     /**

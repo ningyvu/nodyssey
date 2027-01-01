@@ -107,11 +107,11 @@ object RichContentParser {
                 else -> paragraphBlocks(element)
             }
 
-        "img" -> if (isSticker(element)) null else listOf(blockImage(element))
+        "img" -> if (isSticker(element)) null else listOf(blockImage(BlockImageMatch(element, linkUrl = null)))
 
         // An app marker that was not wrapped in a paragraph — the markdown renderer usually wraps it,
         // but a body that is nothing but the marker leaves it hanging directly off the article.
-        "a" -> element.appMarker()?.let(::listOf)
+        "a" -> element.appMarker()?.let(::listOf) ?: element.blockImageMatch()?.let { listOf(blockImage(it)) }
 
         else -> null
     }
@@ -159,7 +159,7 @@ object RichContentParser {
             // Checked before the image, because an app marker is an anchor and `blockImageElement`
             // accepts `<a><img></a>` — an unlucky marker containing an image would be read as one.
             val marker = child.appMarker()
-            val image = if (marker == null) child.blockImageElement() else null
+            val image = if (marker == null) child.blockImageMatch() else null
             when {
                 marker != null -> {
                     flushInlineNodes()
@@ -237,17 +237,31 @@ object RichContentParser {
         return null
     }
 
-    /** Accepts both a bare image and the common `<a><img></a>` image-link markup. */
-    private fun Node.blockImageElement(): Element? {
+    private class BlockImageMatch(
+        val element: Element,
+        val linkUrl: String?,
+    )
+
+    /** Accepts both a bare image and the common `<a><img></a>` image-link markup, preserving the link target. */
+    private fun Node.blockImageMatch(): BlockImageMatch? {
         val element = this as? Element ?: return null
-        if (element.tagName() == "img") return element.takeUnless(::isSticker)
+        if (element.tagName() == "img") {
+            return element.takeUnless(::isSticker)?.let { BlockImageMatch(it, linkUrl = null) }
+        }
         if (element.childNodeSize() == 0) return null
         // Single-pass check equivalent to `element.text().isBlank() && element.select("img").singleOrNull()`
         // without allocating StringBuilders or compiling CSS selectors on every inline element.
         var foundImg: Element? = null
+        var foundLinkUrl: String? = null
         var aborted = false
 
-        fun walk(el: Element) {
+        fun walk(el: Element, enclosingLinkUrl: String?) {
+            val activeLinkUrl =
+                if (el.tagName() == "a") {
+                    resolveImageLinkHref(el.attr("href")) ?: enclosingLinkUrl
+                } else {
+                    enclosingLinkUrl
+                }
             for (child in el.childNodes()) {
                 if (aborted) return
                 when (child) {
@@ -265,22 +279,41 @@ object RichContentParser {
                                 return
                             }
                             foundImg = child
+                            foundLinkUrl = activeLinkUrl
                         } else if (child.childNodeSize() > 0) {
-                            walk(child)
+                            walk(child, activeLinkUrl)
                         }
                     }
                 }
             }
         }
 
-        walk(element)
+        walk(element, enclosingLinkUrl = null)
         if (aborted) return null
-        return foundImg?.takeUnless(::isSticker)
+        val img = foundImg?.takeUnless(::isSticker) ?: return null
+        return BlockImageMatch(img, linkUrl = foundLinkUrl)
     }
 
-    private fun blockImage(element: Element): RichNode {
-        val url = NodeSeekSite.absoluteUrl(element.attr("src")).orEmpty()
-        return RichNode.BlockImage(url = url, alt = element.attr("alt").ifBlank { null })
+    private fun resolveImageLinkHref(rawHref: String): String? {
+        val trimmed = rawHref.trim()
+        if (trimmed.isEmpty() ||
+            trimmed.startsWith("#") ||
+            trimmed.startsWith("javascript:", ignoreCase = true) ||
+            trimmed.startsWith(Selectors.APP_MARKER_SCHEME, ignoreCase = true)
+        ) {
+            return null
+        }
+        return NodeSeekSite.absoluteUrl(trimmed)
+    }
+
+    private fun blockImage(match: BlockImageMatch): RichNode {
+        val url = NodeSeekSite.absoluteUrl(match.element.attr("src")).orEmpty()
+        val linkUrl = match.linkUrl?.takeUnless { it == url }
+        return RichNode.BlockImage(
+            url = url,
+            alt = match.element.attr("alt").ifBlank { null },
+            linkUrl = linkUrl,
+        )
     }
 
     /**
@@ -501,9 +534,19 @@ object RichContentParser {
     ) {
         val url = NodeSeekSite.absoluteUrl(element.attr("href"))
         val text = element.text()
-        // An anchor wrapping only an image should still render as the image.
+        // An anchor wrapping only an image should still render as the image, keeping its link target.
         if (text.isBlank()) {
+            val linkTarget = resolveImageLinkHref(element.attr("href"))
+            val start = result.size
             for (child in element.childNodes()) parseInlineNode(child, style, result)
+            if (linkTarget != null) {
+                for (i in start until result.size) {
+                    val item = result[i]
+                    if (item is InlineNode.Image && item.linkUrl == null && linkTarget != item.url) {
+                        result[i] = item.copy(linkUrl = linkTarget)
+                    }
+                }
+            }
             return
         }
         result +=

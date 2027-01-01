@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.44",
+      "tag": "v1.2.44",
+      "publishedOn": "2027-01-01",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.44",
+      "notes": "### 修复\n\n- 解析 NodeSeek 新版 Fluent 动画表情（`<video class=\"sticker\">`）并映射为同路径配套的 `.png` 静态表情图，修复仅含该表情的楼层正文显示空白的问题。\n- 在表情面板的 `Fluent` 分组及短码解析中补齐站点全部 49 个 `:emoji00:`～`:emoji48:` 表情，发帖、回复与私信均可直接发送和渲染。"
+    },
+    {
       "versionName": "1.2.43",
       "tag": "v1.2.43",
       "publishedOn": "2026-12-29",

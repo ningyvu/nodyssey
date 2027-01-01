@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.43",
-  "tag": "v1.2.43",
-  "publishedOn": "2026-12-29",
-  "notes": "### 优化\n\n- 私聊界面 `+` 工具栏默认显示「图片」本地选图上传入口（排在「图床」之前，与发帖/回复一致），选图后自动收起工具面板以展示上传进度。",
+  "versionName": "1.2.44",
+  "tag": "v1.2.44",
+  "publishedOn": "2027-01-01",
+  "notes": "### 修复\n\n- 解析 NodeSeek 新版 Fluent 动画表情（`<video class=\"sticker\">`）并映射为同路径配套的 `.png` 静态表情图，修复仅含该表情的楼层正文显示空白的问题。\n- 在表情面板的 `Fluent` 分组及短码解析中补齐站点全部 49 个 `:emoji00:`～`:emoji48:` 表情，发帖、回复与私信均可直接发送和渲染。",
   "apk": {
-    "name": "nodyssey-1.2.43.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.43/nodyssey-1.2.43.apk",
+    "name": "nodyssey-1.2.44.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.44/nodyssey-1.2.44.apk",
     "sizeBytes": 6288115,
-    "sha256": "cfd4b5af68e010bbca9c6c49cc4955d7de68799378aa94b45bc59772d23f12b7"
+    "sha256": "f6a0f138c63702714e1beec2f2cf903b11a0f2f16237647f3955546f2ef6fc1f"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.43"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.44"
 }

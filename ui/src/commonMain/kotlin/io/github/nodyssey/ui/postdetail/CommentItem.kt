@@ -3,6 +3,7 @@ package io.github.nodyssey.ui.postdetail
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,11 +33,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,8 +49,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import io.github.nodyssey.model.PostContent
 import io.github.nodyssey.model.PostReactions
 import io.github.nodyssey.model.ReactionAction
@@ -314,22 +319,49 @@ internal fun UserSignature(
 ) {
     if (nodes.isEmpty()) return
 
+    val signatureStyle =
+        bodyStyle.asSignature().copy(
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    // Match NodeSeek web's `.signature { max-height: 44px; overflow: hidden; }` two-line ceiling,
+    // scaled directly from the signature line height so two lines fit at every reading size without
+    // exposing a sliced sliver of a third line.
+    val maxSignatureHeight =
+        with(LocalDensity.current) {
+            when {
+                signatureStyle.lineHeight.isSpecified -> (signatureStyle.lineHeight * SIGNATURE_MAX_LINES).toDp()
+                signatureStyle.fontSize.isSpecified -> (signatureStyle.fontSize * 1.5f * SIGNATURE_MAX_LINES).toDp()
+                else -> SIGNATURE_FALLBACK_MAX_HEIGHT
+            }
+        }
+
     Column(modifier) {
         HorizontalDivider(
             color = LocalPlazaLayers.current.divider,
             modifier = Modifier.padding(bottom = Spacing.sm),
         )
-        PostRichContent(
-            nodes = nodes,
-            onLinkClick = onOpenBrowser,
-            onImageClick = onImageClick,
-            onQuoteRefClick = { onJumpToFloor(it.floor) },
-            textStyle = bodyStyle.asSignature().copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-        )
+        Box(
+            modifier = Modifier
+                .clipToBounds()
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
+                    val limit = maxSignatureHeight.roundToPx()
+                    layout(placeable.width, minOf(placeable.height, limit)) { placeable.place(0, 0) }
+                },
+        ) {
+            PostRichContent(
+                nodes = nodes,
+                onLinkClick = onOpenBrowser,
+                onImageClick = onImageClick,
+                onQuoteRefClick = { onJumpToFloor(it.floor) },
+                textStyle = signatureStyle,
+            )
+        }
     }
 }
+
+private const val SIGNATURE_MAX_LINES = 2
+private val SIGNATURE_FALLBACK_MAX_HEIGHT = 44.dp
 
 /** Tappable only when the uid was actually parsed; a dead ripple would promise a screen we cannot open. */
 internal fun Modifier.authorClickable(uid: Long?, onAuthorClick: (Long) -> Unit): Modifier =

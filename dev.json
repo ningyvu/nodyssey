@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "dev",
-  "versionName": "1.2.45",
-  "tag": "v1.2.45",
+  "versionName": "1.2.46",
+  "tag": "v1.2.46",
   "publishedOn": "2027-01-01",
-  "notes": "### 修复\n\n- 修复论坛 Fluent 视频表情（`<video class=\"sticker\">`）以静态图显示的问题，改为直接解码并循环播放透明背景的 VP9+Alpha `.webm` 动图，表情选择面板仍保持轻量静态预览。",
+  "notes": "### 新增\n\n- 支持带超链接的图片（`<a><img></a>` / `[![alt](img)](href)`）：图片右上角显示轻量「打开链接」角标（窄图自动折叠为图标圆钮，适配墨水屏样式），点击角标按站内外链接规则跳转，点击图片本体仍进入大图查看器；自动忽略指向图片自身的自链。",
   "apk": {
-    "name": "nodyssey-1.2.45.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.45/nodyssey-1.2.45.apk",
-    "sizeBytes": 6304143,
-    "sha256": "ddb1b248de8e495565f24032592b6006f742f0193eb4b2f45ee07b5782f188bc"
+    "name": "nodyssey-1.2.46.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.46/nodyssey-1.2.46.apk",
+    "sizeBytes": 6304179,
+    "sha256": "d712cd8eac2fe8692edcd5e9ec762542a1d8f7406944681a191553c429df6bec"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.45"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.46"
 }

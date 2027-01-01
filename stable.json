@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "stable",
-  "versionName": "1.2.46",
-  "tag": "v1.2.46",
+  "versionName": "1.2.47",
+  "tag": "v1.2.47",
   "publishedOn": "2027-01-01",
-  "notes": "### 新增\n\n- 支持带超链接的图片（`<a><img></a>` / `[![alt](img)](href)`）：图片右上角显示轻量「打开链接」角标（窄图自动折叠为图标圆钮，适配墨水屏样式），点击角标按站内外链接规则跳转，点击图片本体仍进入大图查看器；自动忽略指向图片自身的自链。",
+  "notes": "### 修复\n\n- 修复多块签名（如标题加段落、两段正文）因未计入块间距及单行像素向上取整而导致第二行底部被裁切的问题。",
   "apk": {
-    "name": "nodyssey-1.2.46.apk",
-    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.46/nodyssey-1.2.46.apk",
+    "name": "nodyssey-1.2.47.apk",
+    "url": "https://github.com/ningyvu/nodyssey/releases/download/v1.2.47/nodyssey-1.2.47.apk",
     "sizeBytes": 6304179,
-    "sha256": "d712cd8eac2fe8692edcd5e9ec762542a1d8f7406944681a191553c429df6bec"
+    "sha256": "f976be60a94e8fd1e069e1c6266a78b4af30530cdc27c7aa9a4be753f41d85d3"
   },
-  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.46"
+  "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.47"
 }

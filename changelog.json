@@ -2,6 +2,14 @@
   "schema": 1,
   "versions": [
     {
+      "versionName": "1.2.47",
+      "tag": "v1.2.47",
+      "publishedOn": "2027-01-01",
+      "preRelease": false,
+      "releaseUrl": "https://github.com/ningyvu/nodyssey/releases/tag/v1.2.47",
+      "notes": "### 修复\n\n- 修复多块签名（如标题加段落、两段正文）因未计入块间距及单行像素向上取整而导致第二行底部被裁切的问题。"
+    },
+    {
       "versionName": "1.2.46",
       "tag": "v1.2.46",
       "publishedOn": "2027-01-01",

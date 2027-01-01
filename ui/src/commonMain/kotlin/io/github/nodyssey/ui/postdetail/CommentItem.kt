@@ -88,6 +88,7 @@ import io.github.plaza.designsys.theme.Spacing
 import io.github.plaza.designsys.theme.TABULAR_FIGURES
 import io.github.plaza.designsys.theme.asSignature
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.ceil
 
 /**
  * One reply, flat on the page (Lean 2b).
@@ -324,15 +325,17 @@ internal fun UserSignature(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     // Match NodeSeek web's `.signature { max-height: 44px; overflow: hidden; }` two-line ceiling,
-    // scaled directly from the signature line height so two lines fit at every reading size without
-    // exposing a sliced sliver of a third line.
-    val maxSignatureHeight =
+    // using the per-line ceiled pixel height (matching StaticLayout) plus any RichContent
+    // inter-block gap between the first two blocks so a two-block signature is not sliced mid-line.
+    val maxSignatureHeightPx =
         with(LocalDensity.current) {
-            when {
-                signatureStyle.lineHeight.isSpecified -> (signatureStyle.lineHeight * SIGNATURE_MAX_LINES).toDp()
-                signatureStyle.fontSize.isSpecified -> (signatureStyle.fontSize * 1.5f * SIGNATURE_MAX_LINES).toDp()
-                else -> SIGNATURE_FALLBACK_MAX_HEIGHT
-            }
+            val singleLinePx =
+                when {
+                    signatureStyle.lineHeight.isSpecified -> ceil(signatureStyle.lineHeight.toPx()).toInt()
+                    signatureStyle.fontSize.isSpecified -> ceil((signatureStyle.fontSize * 1.5f).toPx()).toInt()
+                    else -> SIGNATURE_FALLBACK_MAX_HEIGHT.roundToPx() / SIGNATURE_MAX_LINES
+                }
+            singleLinePx * SIGNATURE_MAX_LINES + signatureFirstBlockGap(nodes).roundToPx()
         }
 
     Column(modifier) {
@@ -345,8 +348,7 @@ internal fun UserSignature(
                 .clipToBounds()
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
-                    val limit = maxSignatureHeight.roundToPx()
-                    layout(placeable.width, minOf(placeable.height, limit)) { placeable.place(0, 0) }
+                    layout(placeable.width, minOf(placeable.height, maxSignatureHeightPx)) { placeable.place(0, 0) }
                 },
         ) {
             PostRichContent(
@@ -362,6 +364,19 @@ internal fun UserSignature(
 
 private const val SIGNATURE_MAX_LINES = 2
 private val SIGNATURE_FALLBACK_MAX_HEIGHT = 44.dp
+
+/** Matches `RichContent.blockSpacing` between the first two blocks so line 2 is not sliced. */
+private fun signatureFirstBlockGap(nodes: List<RichNode>): Dp {
+    if (nodes.size < 2) return 0.dp
+    val first = nodes[0]
+    val second = nodes[1]
+    return when {
+        first is RichNode.BlockImage && second is RichNode.BlockImage -> 0.dp
+        second is RichNode.Heading -> 18.dp
+        first is RichNode.Heading -> 6.dp
+        else -> 10.dp
+    }
+}
 
 /** Tappable only when the uid was actually parsed; a dead ripple would promise a screen we cannot open. */
 internal fun Modifier.authorClickable(uid: Long?, onAuthorClick: (Long) -> Unit): Modifier =

@@ -619,6 +619,25 @@ class PostDetailScreenTest {
         composeRule.onNodeWithText("sig-line-8").assertIsNotDisplayed()
     }
 
+    @Test
+    fun `a heading plus paragraph signature shows both lines without slicing the second`() {
+        val signature =
+            listOf(
+                RichNode.Heading(level = 3, inlines = listOf(InlineNode.Text("sig-heading"))),
+                RichNode.Paragraph(listOf(InlineNode.Text("sig-second-line"))),
+            )
+        setScreen(
+            PostDetailUiState(
+                title = "t",
+                body = content("the opening post", author = "op", reactions = PostReactions())
+                    .copy(signatureNodes = signature),
+            ),
+        )
+
+        val secondLine = composeRule.onNodeWithText("sig-second-line").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(secondLine.positionInRoot.y + secondLine.size.height, secondLine.boundsInRoot.bottom, 0.5f)
+    }
+
     /** One page of a long thread, loaded on its own — what a jump or a notification produces. */
     private fun jumpedState(
         floors: List<Int> = (121..130).toList(),

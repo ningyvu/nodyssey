@@ -36,10 +36,11 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The four groups NodeSeek's own editor offers, and how their previews are fetched.
  *
- * The first three are NodeSeek's image stickers. Their previews come from the site's own
- * `/static/image/sticker/` — the same URLs post bodies already render — while the editor inserts the
- * site's native shortcode (`:ac01:` etc.). Keeping those two concerns separate means a published
- * post still uses NodeSeek's renderer instead of a guessed Markdown image URL.
+ * All four are NodeSeek's sticker sets (`ac`, `yct`, `xhj`, and `emoji` / Fluent). Their previews
+ * come from the site's own `/static/image/sticker/` — the same URLs post bodies already render —
+ * while the editor inserts the site's native shortcode (`:ac01:`, `:emoji00:` etc.). Keeping those
+ * two concerns separate means a published post still uses NodeSeek's renderer instead of a guessed
+ * Markdown image URL.
  *
  * There is a fifth tab on the site's editor, labelled APP, and it is not a sticker group: it is
  * where 投票 and 星辰收款 are inserted from. This app read it as one and filled it with eighteen
@@ -62,16 +63,7 @@ val NodeSeekEmojiGroups = listOf(
     EmojiGroup({ stringResource(Res.string.composer_emoji_group_acn) }, stickers(NodeSeekStickers.AC), key = "site:ac"),
     EmojiGroup({ stringResource(Res.string.composer_emoji_group_onion) }, stickers(NodeSeekStickers.YCT), key = "site:yct"),
     EmojiGroup({ stringResource(Res.string.composer_emoji_group_chick) }, stickers(NodeSeekStickers.XHJ), key = "site:xhj"),
-    EmojiGroup(
-        { stringResource(Res.string.composer_emoji_group_fluent) },
-        key = "fluent",
-        entries =
-        listOf(
-            "😀", "😄", "😅", "🤣", "🙂", "😉",
-            "😍", "😘", "🤔", "😐", "😴", "😭",
-            "😡", "👍", "👎", "🎉", "❤️", "🔥",
-        ).map(EmojiEntry::Unicode),
-    ),
+    EmojiGroup({ stringResource(Res.string.composer_emoji_group_fluent) }, stickers(NodeSeekStickers.EMOJI), key = "fluent"),
 )
 
 private fun stickers(names: List<String>): List<EmojiEntry.Sticker> =

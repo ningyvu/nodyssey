@@ -377,4 +377,25 @@ class RichContentParserTest {
             (orderedList.items[1].single() as RichNode.Paragraph).inlines,
         )
     }
+
+    @Test
+    fun `video sticker resolves its source to the companion png still`() {
+        val nodes =
+            parse(
+                """
+                <p><video autoplay loop muted playsinline class="sticker" width="100" height="100">
+                    <source src="/static/image/sticker/emoji/00.webm" type='video/webm; codecs="vp9"'>
+                    <source src="/static/image/sticker/emoji/00.mov" type='video/mp4; codecs="hvc1"'>
+                </video></p>
+                <p><video controls><source src="https://cdn.example/demo.mp4" type="video/mp4"></video></p>
+                """.trimIndent(),
+            )
+
+        assertEquals(1, nodes.size)
+        val paragraph = nodes.single() as RichNode.Paragraph
+        assertEquals(
+            listOf(InlineNode.Sticker("https://www.nodeseek.com/static/image/sticker/emoji/00.png", alt = null)),
+            paragraph.inlines,
+        )
+    }
 }

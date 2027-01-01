@@ -485,6 +485,8 @@ object RichContentParser {
                             }
                     }
 
+                "video" -> parseVideoSticker(node)?.let(result::add)
+
                 else -> {
                     for (child in node.childNodes()) parseInlineNode(child, style, result)
                 }
@@ -514,6 +516,28 @@ object RichContentParser {
 
     private fun isSticker(element: Element): Boolean =
         element.hasClass(STICKER_CLASS) || NodeSeekSite.isStickerUrl(element.attr("src"))
+
+    /**
+     * NodeSeek renders its animated Fluent stickers (`:emoji00:`..`:emoji48:`) as
+     * `<video class="sticker"><source src="/static/image/sticker/emoji/00.webm">...</video>` and
+     * hosts a companion `.png` still at the same path. Mapping video stickers onto that still keeps
+     * them inside the inline sticker renderer, offline cache and share card without allocating
+     * hardware video decoders in a scrolling thread.
+     */
+    private fun parseVideoSticker(element: Element): InlineNode.Sticker? {
+        val rawSrc =
+            element.attr("src").ifBlank {
+                element.children()
+                    .firstOrNull { it.tagName() == "source" && it.hasAttr("src") }
+                    ?.attr("src")
+                    .orEmpty()
+            }
+        if (rawSrc.isBlank()) return null
+        if (!element.hasClass(STICKER_CLASS) && !NodeSeekSite.isStickerUrl(rawSrc)) return null
+        val url = NodeSeekSite.absoluteUrl(rawSrc) ?: return null
+        val alt = element.attr("alt").ifBlank { null }
+        return InlineNode.Sticker(NodeSeekSite.stickerStillUrl(url), alt)
+    }
 
     /** Everything a finished run of inline content needs: trimmed, with quote references folded. */
     private fun finishInlines(inlines: List<InlineNode>): List<InlineNode> =
